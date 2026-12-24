@@ -1,0 +1,940 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Neon Serpent</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { width:100%; height:100%; overflow:hidden; background:#05060f;
+    font-family:"Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+    -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent; }
+  #wrap { position:fixed; inset:0; display:flex; align-items:center; justify-content:center;
+    background:radial-gradient(1200px 700px at 50% 30%, #141a3d 0%, #05060f 65%); }
+  canvas { display:block; touch-action:none; border-radius:10px;
+    box-shadow:0 0 45px rgba(0,255,200,.18), 0 18px 50px rgba(0,0,0,.6); }
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="game" width="800" height="600"></canvas></div>
+<!-- Portal integration: load the portal SDK script here (CrazyGames / Poki /
+     GameDistribution / your ad network) before shipping.
+     The game calls window.PortalSDK hooks below; plug the portal SDK in there. -->
+<script>
+"use strict";
+/* ============================================================
+   NEON SERPENT — modern neon snake
+   Single-file HTML5 game. No external assets, no CDN.
+   Controls: Arrow keys / WASD / swipe to steer, hold Space or
+   press-and-hold to boost, P pause, M mute, F fullscreen.
+   ============================================================ */
+var W = 800, H = 600;
+var COLS = 30, ROWS = 19, CELL = 24;
+var BX = 40, BY = 92;               /* board origin */
+var BW = COLS * CELL, BH = ROWS * CELL;
+var canvas = document.getElementById("game");
+var ctx = canvas.getContext("2d");
+
+/* ---------- Portal SDK hooks (no-op until a portal SDK is plugged in) ---------- */
+var PortalSDK = {
+  gameplayStart: function () {
+    try {
+      if (window.CrazyGames && CrazyGames.SDK && CrazyGames.SDK.game) CrazyGames.SDK.game.gameplayStart();
+      if (window.PokiSDK) PokiSDK.gameplayStart();
+    } catch (e) {}
+  },
+  gameplayStop: function () {
+    try {
+      if (window.CrazyGames && CrazyGames.SDK && CrazyGames.SDK.game) CrazyGames.SDK.game.gameplayStop();
+      if (window.PokiSDK) PokiSDK.gameplayStop();
+    } catch (e) {}
+  },
+  // Portal calls these around an ad break: game pauses + mutes, then resumes.
+  adBreakStart: function () { Game.onAdStart(); },
+  adBreakEnd: function () { Game.onAdEnd(); },
+  // Midroll opportunity (game over). Portal integration replaces this.
+  midroll: function (done) { if (done) done(); }
+};
+window.PortalSDK = PortalSDK;
+
+/* ---------- Audio (synthesized, no files) ---------- */
+var AudioSys = {
+  ctx: null, muted: false, master: null,
+  init: function () {
+    if (this.ctx) { if (this.ctx.state === "suspended") this.ctx.resume(); return; }
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      this.ctx = new AC();
+      this.master = this.ctx.createGain();
+      this.master.gain.value = 0.5;
+      this.master.connect(this.ctx.destination);
+    } catch (e) {}
+  },
+  tone: function (freq, dur, type, vol, slideTo, delay) {
+    if (!this.ctx || this.muted) return;
+    var t = this.ctx.currentTime + (delay || 0);
+    var o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.type = type || "sine";
+    o.frequency.setValueAtTime(freq, t);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(30, slideTo), t + dur);
+    g.gain.setValueAtTime(vol || 0.18, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g); g.connect(this.master);
+    o.start(t); o.stop(t + dur + 0.02);
+  },
+  eat:    function (combo) { this.tone(560 + Math.min(combo, 14) * 42, 0.10, "triangle", 0.16, 980 + combo * 55); },
+  golden: function () { var s = this; [784, 988, 1175, 1568].forEach(function (f, i) { s.tone(f, 0.13, "triangle", 0.15, null, i * 0.055); }); },
+  power:  function () { var s = this; [523, 659, 784, 1046].forEach(function (f, i) { s.tone(f, 0.12, "square", 0.07, null, i * 0.05); }); },
+  level:  function () { var s = this; [440, 587, 880].forEach(function (f, i) { s.tone(f, 0.15, "triangle", 0.15, null, i * 0.08); }); },
+  shield: function () { this.tone(300, 0.22, "sawtooth", 0.13, 720); },
+  click:  function () { this.tone(700, 0.06, "triangle", 0.12, 900); },
+  over:   function () { var s = this; [392, 330, 262, 196].forEach(function (f, i) { s.tone(f, 0.24, "triangle", 0.15, null, i * 0.16); }); }
+};
+
+/* ---------- Helpers ---------- */
+function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+function rand(a, b) { return a + Math.random() * (b - a); }
+function key(x, y) { return x + "," + y; }
+function cellCX(x) { return BX + x * CELL + CELL / 2; }
+function cellCY(y) { return BY + y * CELL + CELL / 2; }
+function rr(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
+
+var STATE = { MENU: 0, PLAYING: 1, PAUSED: 2, DYING: 3, OVER: 4 };
+var POWER_TYPES = [
+  { id: "ghost",  label: "GHOST",  sym: "G", color: "#b18cff", dur: 6 },
+  { id: "slow",   label: "SLOW-MO", sym: "S", color: "#4dc9ff", dur: 7 },
+  { id: "double", label: "2X PTS", sym: "2", color: "#ffd84d", dur: 10 },
+  { id: "magnet", label: "MAGNET", sym: "M", color: "#ff7ad9", dur: 8 },
+  { id: "shield", label: "SHIELD", sym: "+", color: "#5dff9d", dur: 0 }
+];
+
+var Game = {
+  state: STATE.MENU,
+  snake: [], prevSnake: [], dir: { x: 1, y: 0 }, queue: [],
+  food: null, golden: null, goldenT: 0, power: null, powerSpawnT: 9,
+  obstacles: {}, obstacleCount: 0,
+  score: 0, best: parseInt(store("neonSerpentBest") || "0", 10) || 0,
+  foods: 0, level: 1, combo: 0, comboT: 0, pendingGrow: 0,
+  effects: {}, shield: false, boosting: false,
+  acc: 0, time: 0, dieT: 0, shake: 0, newBest: false,
+  particles: [], floaters: [], stars: [],
+  adPaused: false, wasPlayingBeforeAd: false, mutedBeforeAd: false,
+
+  init: function () {
+    for (var i = 0; i < 90; i++)
+      this.stars.push({ x: Math.random() * W, y: Math.random() * H, r: rand(0.6, 1.8), p: rand(0, 6.28) });
+    this.reset(true);
+  },
+
+  reset: function (menuDemo) {
+    var cy = Math.floor(ROWS / 2);
+    this.snake = [];
+    for (var i = 0; i < 5; i++) this.snake.push({ x: 9 - i, y: cy });
+    this.prevSnake = this.snake.map(function (s) { return { x: s.x, y: s.y }; });
+    this.dir = { x: 1, y: 0 }; this.queue = [];
+    this.obstacles = {}; this.obstacleCount = 0;
+    this.score = 0; this.foods = 0; this.level = 1;
+    this.combo = 0; this.comboT = 0; this.pendingGrow = 0;
+    this.effects = {}; this.shield = false; this.boosting = false;
+    this.acc = 0; this.dieT = 0; this.shake = 0; this.newBest = false;
+    this.particles = []; this.floaters = [];
+    this.golden = null; this.goldenT = 0; this.power = null; this.powerSpawnT = 9;
+    this.food = null; this.spawnFood();
+    if (menuDemo) this.state = STATE.MENU;
+  },
+
+  start: function () {
+    AudioSys.init();
+    this.reset(false);
+    this.state = STATE.PLAYING;
+    AudioSys.click();
+    PortalSDK.gameplayStart();
+  },
+
+  togglePause: function () {
+    if (this.state === STATE.PLAYING) { this.state = STATE.PAUSED; PortalSDK.gameplayStop(); }
+    else if (this.state === STATE.PAUSED) { this.state = STATE.PLAYING; PortalSDK.gameplayStart(); }
+  },
+
+  onAdStart: function () {
+    this.wasPlayingBeforeAd = (this.state === STATE.PLAYING);
+    this.mutedBeforeAd = AudioSys.muted;
+    if (this.wasPlayingBeforeAd) this.state = STATE.PAUSED;
+    AudioSys.muted = true; this.adPaused = true;
+  },
+  onAdEnd: function () {
+    AudioSys.muted = this.mutedBeforeAd; this.adPaused = false;
+    if (this.wasPlayingBeforeAd && this.state === STATE.PAUSED) this.state = STATE.PLAYING;
+    this.wasPlayingBeforeAd = false;
+  },
+
+  occupied: function (x, y, ignoreTail) {
+    var n = this.snake.length - (ignoreTail ? 1 : 0);
+    for (var i = 0; i < n; i++) if (this.snake[i].x === x && this.snake[i].y === y) return true;
+    return false;
+  },
+  freeCell: function (minHeadDist) {
+    var head = this.snake[0];
+    for (var tries = 0; tries < 300; tries++) {
+      var x = Math.floor(Math.random() * COLS), y = Math.floor(Math.random() * ROWS);
+      if (this.occupied(x, y, false) || this.obstacles[key(x, y)]) continue;
+      if (this.food && this.food.x === x && this.food.y === y) continue;
+      if (this.golden && this.golden.x === x && this.golden.y === y) continue;
+      if (this.power && this.power.x === x && this.power.y === y) continue;
+      if (minHeadDist && Math.abs(x - head.x) + Math.abs(y - head.y) < minHeadDist) continue;
+      return { x: x, y: y };
+    }
+    return null;
+  },
+  spawnFood: function () { this.food = this.freeCell(0); },
+  spawnGolden: function () {
+    var c = this.freeCell(4);
+    if (c) { this.golden = c; this.goldenT = 6; }
+  },
+  spawnPower: function () {
+    var c = this.freeCell(3);
+    if (!c) return;
+    var t = POWER_TYPES[Math.floor(Math.random() * POWER_TYPES.length)];
+    this.power = { x: c.x, y: c.y, type: t };
+  },
+  addObstacles: function (count) {
+    for (var i = 0; i < count && this.obstacleCount < 20; i++) {
+      var c = this.freeCell(6);
+      if (!c) return;
+      this.obstacles[key(c.x, c.y)] = true;
+      this.obstacleCount++;
+      this.burst(cellCX(c.x), cellCY(c.y), "#ff4d7e", 8, 90);
+    }
+  },
+
+  steer: function (x, y) {
+    if (this.state !== STATE.PLAYING) return;
+    var last = this.queue.length ? this.queue[this.queue.length - 1] : this.dir;
+    if ((last.x === x && last.y === y) || (last.x === -x && last.y === -y)) return;
+    if (this.queue.length < 3) this.queue.push({ x: x, y: y });
+  },
+
+  stepInterval: function () {
+    var base = Math.max(76, 148 - (this.level - 1) * 8);
+    if (this.effects.slow > 0) base *= 1.5;
+    if (this.boosting) base *= 0.55;
+    return base;
+  },
+  scoreMult: function () {
+    var m = 1 + Math.min(this.combo, 20) * 0.1;
+    if (this.effects.double > 0) m *= 2;
+    if (this.boosting) m *= 1.5;
+    return m;
+  },
+
+  burst: function (x, y, color, n, speed) {
+    for (var i = 0; i < n; i++) {
+      var a = Math.random() * 6.283, s = rand(0.3, 1) * (speed || 140);
+      this.particles.push({ x: x, y: y, vx: Math.cos(a) * s, vy: Math.sin(a) * s,
+        life: rand(0.35, 0.8), max: 0.8, color: color, r: rand(1.6, 3.6) });
+    }
+  },
+  floatText: function (x, y, text, color) {
+    this.floaters.push({ x: x, y: y, text: text, color: color || "#fff", life: 1.0 });
+  },
+
+  die: function () {
+    if (this.shield) {
+      this.shield = false;
+      AudioSys.shield();
+      this.shake = 10;
+      /* clear obstacles near the head and grant brief ghost to escape */
+      var head = this.snake[0];
+      for (var k in this.obstacles) {
+        var p = k.split(","), ox = +p[0], oy = +p[1];
+        if (Math.abs(ox - head.x) + Math.abs(oy - head.y) <= 3) { delete this.obstacles[k]; this.obstacleCount--; }
+      }
+      this.effects.ghost = Math.max(this.effects.ghost || 0, 2.5);
+      this.floatText(cellCX(head.x), cellCY(head.y) - 18, "SHIELD SAVED YOU!", "#5dff9d");
+      this.burst(cellCX(head.x), cellCY(head.y), "#5dff9d", 26, 190);
+      return false;
+    }
+    this.state = STATE.DYING;
+    this.dieT = 0.85; this.shake = 14;
+    AudioSys.over();
+    PortalSDK.gameplayStop();
+    var head2 = this.snake[0];
+    this.burst(cellCX(head2.x), cellCY(head2.y), "#00ffc8", 42, 240);
+    if (this.score > this.best) {
+      this.best = this.score; this.newBest = true;
+      store("neonSerpentBest", String(this.best));
+    }
+    return true;
+  },
+
+  step: function () {
+    if (this.queue.length) this.dir = this.queue.shift();
+    this.prevSnake = this.snake.map(function (s) { return { x: s.x, y: s.y }; });
+    var head = this.snake[0];
+    var nx = head.x + this.dir.x, ny = head.y + this.dir.y;
+    var ghost = this.effects.ghost > 0;
+
+    if (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS) {
+      if (ghost) { nx = (nx + COLS) % COLS; ny = (ny + ROWS) % ROWS; }
+      else { this.die(); return; } /* death, or shield save: abort step, ghost lets you escape */
+    }
+    var eatsFood = this.food && nx === this.food.x && ny === this.food.y;
+    var eatsGolden = this.golden && nx === this.golden.x && ny === this.golden.y;
+    var eatsPower = this.power && nx === this.power.x && ny === this.power.y;
+    var willGrow = eatsFood || eatsGolden || this.pendingGrow > 0;
+
+    if (!ghost) {
+      if (this.obstacles[key(nx, ny)]) { this.die(); return; }
+      if (this.occupied(nx, ny, !willGrow)) { this.die(); return; }
+    }
+
+    this.snake.unshift({ x: nx, y: ny });
+    if (this.pendingGrow > 0) this.pendingGrow--;
+    else if (!eatsFood && !eatsGolden) this.snake.pop();
+
+    if (this.boosting && Math.random() < 0.7) {
+      var tail = this.snake[this.snake.length - 1];
+      this.particles.push({ x: cellCX(tail.x), y: cellCY(tail.y), vx: rand(-25, 25), vy: rand(-25, 25),
+        life: 0.35, max: 0.35, color: "#00c8ff", r: rand(1.5, 3) });
+    }
+
+    if (eatsFood) {
+      this.foods++;
+      this.combo = (this.comboT > 0) ? this.combo + 1 : 1;
+      this.comboT = 4;
+      var pts = Math.round(10 * this.scoreMult());
+      this.score += pts;
+      AudioSys.eat(this.combo);
+      this.burst(cellCX(nx), cellCY(ny), "#ff5d8f", 16, 150);
+      this.floatText(cellCX(nx), cellCY(ny) - 14, "+" + pts, "#ffd1e0");
+      this.spawnFood();
+      var newLevel = 1 + Math.floor(this.foods / 5);
+      if (newLevel > this.level) {
+        this.level = newLevel;
+        AudioSys.level();
+        this.floatText(W / 2, BY + 46, "LEVEL " + this.level + "!", "#4dc9ff");
+        this.addObstacles(2);
+      }
+      if (this.foods % 5 === 0 && !this.golden) this.spawnGolden();
+    }
+    if (eatsGolden) {
+      this.pendingGrow += 2;
+      var gpts = Math.round(50 * this.scoreMult());
+      this.score += gpts;
+      AudioSys.golden();
+      this.burst(cellCX(nx), cellCY(ny), "#ffd84d", 30, 210);
+      this.floatText(cellCX(nx), cellCY(ny) - 16, "GOLDEN +" + gpts, "#ffd84d");
+      this.golden = null;
+    }
+    if (eatsPower) {
+      var t = this.power.type;
+      AudioSys.power();
+      this.burst(cellCX(nx), cellCY(ny), t.color, 24, 180);
+      this.floatText(cellCX(nx), cellCY(ny) - 16, t.label + "!", t.color);
+      if (t.id === "shield") this.shield = true;
+      else this.effects[t.id] = t.dur;
+      this.power = null;
+      this.powerSpawnT = rand(10, 16);
+    }
+
+    /* Magnet pulls food / golden one cell toward the head when the path is clear */
+    if (this.effects.magnet > 0) {
+      var self = this;
+      [this.food, this.golden].forEach(function (item) {
+        if (!item) return;
+        var dx = nx - item.x, dy = ny - item.y;
+        if (Math.abs(dx) + Math.abs(dy) > 5 || (dx === 0 && dy === 0)) return;
+        var mx = item.x + (Math.abs(dx) >= Math.abs(dy) ? Math.sign(dx) : 0);
+        var my = item.y + (Math.abs(dx) >= Math.abs(dy) ? 0 : Math.sign(dy));
+        if (!self.occupied(mx, my, false) && !self.obstacles[key(mx, my)]) { item.x = mx; item.y = my; }
+      });
+    }
+  },
+
+  update: function (dt) {
+    this.time += dt;
+    var i;
+    for (i = this.particles.length - 1; i >= 0; i--) {
+      var p = this.particles[i];
+      p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.92; p.vy *= 0.92; p.life -= dt;
+      if (p.life <= 0) this.particles.splice(i, 1);
+    }
+    for (i = this.floaters.length - 1; i >= 0; i--) {
+      this.floaters[i].y -= 34 * dt; this.floaters[i].life -= dt;
+      if (this.floaters[i].life <= 0) this.floaters.splice(i, 1);
+    }
+    if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 34);
+
+    if (this.state === STATE.DYING) {
+      this.dieT -= dt;
+      if (this.dieT <= 0) {
+        var self = this;
+        PortalSDK.midroll(function () { self.state = STATE.OVER; });
+        this.state = STATE.OVER; /* in case a portal midroll is async, OVER shows after ad */
+      }
+      return;
+    }
+    if (this.state !== STATE.PLAYING) return;
+
+    if (this.comboT > 0) { this.comboT -= dt; if (this.comboT <= 0) this.combo = 0; }
+    for (var k in this.effects) if (this.effects[k] > 0) this.effects[k] -= dt;
+    if (this.golden) { this.goldenT -= dt; if (this.goldenT <= 0) this.golden = null; }
+    if (!this.power) {
+      this.powerSpawnT -= dt;
+      if (this.powerSpawnT <= 0) { this.spawnPower(); this.powerSpawnT = rand(10, 16); }
+    }
+
+    this.acc += dt * 1000;
+    var interval = this.stepInterval();
+    var guard = 0;
+    while (this.acc >= interval && this.state === STATE.PLAYING && guard++ < 6) {
+      this.acc -= interval;
+      this.step();
+      interval = this.stepInterval();
+    }
+    if (this.acc > interval) this.acc = interval;
+  },
+
+  /* ---------- Drawing ---------- */
+  draw: function () {
+    ctx.save();
+    if (this.shake > 0) ctx.translate(rand(-this.shake, this.shake) * 0.5, rand(-this.shake, this.shake) * 0.5);
+
+    var g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, "#0a0e2a"); g.addColorStop(0.55, "#0d1030"); g.addColorStop(1, "#05060f");
+    ctx.fillStyle = g; ctx.fillRect(-20, -20, W + 40, H + 40);
+
+    for (var i = 0; i < this.stars.length; i++) {
+      var s = this.stars[i];
+      ctx.globalAlpha = 0.25 + 0.35 * (0.5 + 0.5 * Math.sin(this.time * 1.6 + s.p));
+      ctx.fillStyle = "#a8c8ff";
+      ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 6.283); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    this.drawHUD();
+    this.drawBoard();
+    this.drawItems();
+    this.drawSnake();
+
+    for (i = 0; i < this.particles.length; i++) {
+      var p = this.particles[i];
+      ctx.globalAlpha = clamp(p.life / p.max, 0, 1);
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.283); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    ctx.textAlign = "center";
+    for (i = 0; i < this.floaters.length; i++) {
+      var f = this.floaters[i];
+      ctx.globalAlpha = clamp(f.life, 0, 1);
+      ctx.font = "bold 17px 'Segoe UI', Arial, sans-serif";
+      ctx.fillStyle = f.color;
+      ctx.fillText(f.text, f.x, f.y);
+    }
+    ctx.globalAlpha = 1;
+
+    ctx.font = "13px 'Segoe UI', Arial, sans-serif";
+    ctx.fillStyle = "rgba(190,210,255,0.55)";
+    ctx.fillText("Arrows / WASD / swipe to steer  •  hold SPACE to boost  •  P pause  •  M mute", W / 2, H - 16);
+
+    if (this.state === STATE.MENU) this.drawMenu();
+    else if (this.state === STATE.PAUSED) this.drawOverlay("PAUSED", "Press P or tap the pause button to resume");
+    else if (this.state === STATE.OVER) this.drawGameOver();
+    ctx.restore();
+  },
+
+  drawHUD: function () {
+    ctx.textAlign = "left";
+    ctx.font = "bold 15px 'Segoe UI', Arial, sans-serif";
+    ctx.fillStyle = "#8fb8ff"; ctx.fillText("SCORE", 42, 30);
+    ctx.font = "bold 30px 'Segoe UI', Arial, sans-serif";
+    ctx.fillStyle = "#ffffff"; ctx.fillText(String(this.score), 42, 62);
+    ctx.font = "bold 15px 'Segoe UI', Arial, sans-serif";
+    ctx.fillStyle = "#8fb8ff"; ctx.fillText("BEST " + Math.max(this.best, this.score), 170, 30);
+    ctx.fillStyle = "#8fb8ff"; ctx.fillText("LENGTH " + this.snake.length, 170, 56);
+    ctx.fillStyle = "#4dc9ff"; ctx.fillText("LEVEL " + this.level, 300, 30);
+    if (this.shield) { ctx.fillStyle = "#5dff9d"; ctx.fillText("SHIELD ON", 300, 56); }
+
+    if (this.combo > 1 && this.comboT > 0) {
+      ctx.textAlign = "center";
+      ctx.font = "bold 19px 'Segoe UI', Arial, sans-serif";
+      ctx.fillStyle = "#ffd84d";
+      ctx.fillText("COMBO x" + this.combo, W / 2 + 60, 34);
+      ctx.fillStyle = "rgba(255,216,77,0.25)";
+      rr(W / 2 - 10, 44, 140, 7, 3); ctx.fill();
+      ctx.fillStyle = "#ffd84d";
+      rr(W / 2 - 10, 44, 140 * clamp(this.comboT / 4, 0, 1), 7, 3); ctx.fill();
+    }
+
+    /* active effects */
+    var ex = 42, labels = { ghost: "GHOST", slow: "SLOW-MO", double: "2X PTS", magnet: "MAGNET" };
+    var colors = { ghost: "#b18cff", slow: "#4dc9ff", double: "#ffd84d", magnet: "#ff7ad9" };
+    ctx.textAlign = "left"; ctx.font = "bold 12px 'Segoe UI', Arial, sans-serif";
+    for (var k in labels) {
+      if (this.effects[k] > 0) {
+        ctx.fillStyle = colors[k];
+        ctx.fillText(labels[k] + " " + Math.ceil(this.effects[k]) + "s", ex, 82);
+        ex += 104;
+      }
+    }
+    this.drawButtons();
+  },
+
+  buttons: function () {
+    return [
+      { id: "pause", x: W - 152, y: 16, w: 42, h: 42 },
+      { id: "mute",  x: W - 102, y: 16, w: 42, h: 42 },
+      { id: "full",  x: W - 52,  y: 16, w: 42, h: 42 }
+    ];
+  },
+  drawButtons: function () {
+    var bs = this.buttons();
+    for (var i = 0; i < bs.length; i++) {
+      var b = bs[i];
+      ctx.fillStyle = "rgba(30,40,90,0.75)";
+      rr(b.x, b.y, b.w, b.h, 9); ctx.fill();
+      ctx.strokeStyle = "rgba(120,180,255,0.5)"; ctx.lineWidth = 1.5;
+      rr(b.x, b.y, b.w, b.h, 9); ctx.stroke();
+      ctx.fillStyle = "#cfe4ff"; ctx.strokeStyle = "#cfe4ff";
+      var cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+      if (b.id === "pause") {
+        if (this.state === STATE.PAUSED) {
+          ctx.beginPath(); ctx.moveTo(cx - 6, cy - 9); ctx.lineTo(cx + 9, cy); ctx.lineTo(cx - 6, cy + 9); ctx.closePath(); ctx.fill();
+        } else { ctx.fillRect(cx - 8, cy - 9, 6, 18); ctx.fillRect(cx + 2, cy - 9, 6, 18); }
+      } else if (b.id === "mute") {
+        ctx.beginPath();
+        ctx.moveTo(cx - 10, cy - 4); ctx.lineTo(cx - 4, cy - 4); ctx.lineTo(cx + 3, cy - 10);
+        ctx.lineTo(cx + 3, cy + 10); ctx.lineTo(cx - 4, cy + 4); ctx.lineTo(cx - 10, cy + 4);
+        ctx.closePath(); ctx.fill();
+        ctx.lineWidth = 2.2;
+        if (AudioSys.muted) {
+          ctx.strokeStyle = "#ff5d8f";
+          ctx.beginPath(); ctx.moveTo(cx + 6, cy - 6); ctx.lineTo(cx + 13, cy + 6);
+          ctx.moveTo(cx + 13, cy - 6); ctx.lineTo(cx + 6, cy + 6); ctx.stroke();
+        } else {
+          ctx.beginPath(); ctx.arc(cx + 5, cy, 6, -0.9, 0.9); ctx.stroke();
+          ctx.beginPath(); ctx.arc(cx + 5, cy, 10, -0.9, 0.9); ctx.stroke();
+        }
+      } else {
+        ctx.lineWidth = 2.4;
+        var d = 8, l = 6;
+        [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (s) {
+          ctx.beginPath();
+          ctx.moveTo(cx + s[0] * d, cy + s[1] * (d - l));
+          ctx.lineTo(cx + s[0] * d, cy + s[1] * d);
+          ctx.lineTo(cx + s[0] * (d - l), cy + s[1] * d);
+          ctx.stroke();
+        });
+      }
+    }
+  },
+
+  drawBoard: function () {
+    ctx.fillStyle = "rgba(10,14,40,0.82)";
+    rr(BX - 6, BY - 6, BW + 12, BH + 12, 12); ctx.fill();
+    ctx.strokeStyle = this.effects.ghost > 0 ? "rgba(177,140,255,0.85)" : "rgba(0,255,200,0.45)";
+    ctx.lineWidth = 2;
+    rr(BX - 6, BY - 6, BW + 12, BH + 12, 12); ctx.stroke();
+
+    ctx.fillStyle = "rgba(120,160,255,0.13)";
+    for (var x = 0; x < COLS; x++)
+      for (var y = 0; y < ROWS; y++)
+        if ((x + y) % 2 === 0) ctx.fillRect(BX + x * CELL, BY + y * CELL, CELL, CELL);
+
+    for (var k in this.obstacles) {
+      var p = k.split(","), ox = BX + (+p[0]) * CELL, oy = BY + (+p[1]) * CELL;
+      ctx.save();
+      ctx.shadowColor = "#ff4d7e"; ctx.shadowBlur = 9;
+      ctx.fillStyle = "#57152e";
+      rr(ox + 2, oy + 2, CELL - 4, CELL - 4, 5); ctx.fill();
+      ctx.strokeStyle = "#ff4d7e"; ctx.lineWidth = 1.6;
+      rr(ox + 2, oy + 2, CELL - 4, CELL - 4, 5); ctx.stroke();
+      ctx.restore();
+      ctx.strokeStyle = "rgba(255,120,160,0.8)"; ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(ox + 7, oy + 7); ctx.lineTo(ox + CELL - 7, oy + CELL - 7);
+      ctx.moveTo(ox + CELL - 7, oy + 7); ctx.lineTo(ox + 7, oy + CELL - 7);
+      ctx.stroke();
+    }
+  },
+
+  drawItems: function () {
+    var pulse = 1 + 0.16 * Math.sin(this.time * 6);
+    if (this.food) {
+      var fx = cellCX(this.food.x), fy = cellCY(this.food.y);
+      ctx.save();
+      ctx.shadowColor = "#ff5d8f"; ctx.shadowBlur = 18;
+      var fg = ctx.createRadialGradient(fx - 3, fy - 3, 2, fx, fy, 11 * pulse);
+      fg.addColorStop(0, "#ffe3ee"); fg.addColorStop(0.45, "#ff5d8f"); fg.addColorStop(1, "#c2185b");
+      ctx.fillStyle = fg;
+      ctx.beginPath(); ctx.arc(fx, fy, 9.5 * pulse, 0, 6.283); ctx.fill();
+      ctx.restore();
+      ctx.fillStyle = "#5dff9d";
+      ctx.beginPath(); ctx.ellipse(fx + 3, fy - 10 * pulse, 4.5, 2.4, -0.6, 0, 6.283); ctx.fill();
+    }
+    if (this.golden) {
+      var gx = cellCX(this.golden.x), gy = cellCY(this.golden.y);
+      var blink = this.goldenT < 1.6 && Math.sin(this.time * 18) > 0;
+      ctx.save();
+      ctx.globalAlpha = blink ? 0.35 : 1;
+      ctx.shadowColor = "#ffd84d"; ctx.shadowBlur = 20;
+      ctx.fillStyle = "#ffd84d";
+      ctx.translate(gx, gy); ctx.rotate(this.time * 2.4);
+      ctx.beginPath();
+      for (var i = 0; i < 10; i++) {
+        var r = (i % 2 === 0) ? 12 * pulse : 5.5 * pulse, a = i * Math.PI / 5 - Math.PI / 2;
+        if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+        else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      }
+      ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+    if (this.power) {
+      var px = cellCX(this.power.x), py = cellCY(this.power.y) + Math.sin(this.time * 4) * 2.5;
+      var c = this.power.type.color;
+      ctx.save();
+      ctx.shadowColor = c; ctx.shadowBlur = 16;
+      ctx.fillStyle = "rgba(8,10,30,0.9)";
+      ctx.beginPath(); ctx.arc(px, py, 11.5, 0, 6.283); ctx.fill();
+      ctx.strokeStyle = c; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.arc(px, py, 11.5, 0, 6.283); ctx.stroke();
+      ctx.restore();
+      ctx.fillStyle = c;
+      ctx.font = "bold 14px 'Segoe UI', Arial, sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(this.power.type.sym, px, py + 1);
+      ctx.textBaseline = "alphabetic";
+    }
+  },
+
+  drawSnake: function () {
+    var n = this.snake.length;
+    if (!n) return;
+    var t = (this.state === STATE.PLAYING) ? clamp(this.acc / this.stepInterval(), 0, 1) : 1;
+    var pts = [];
+    for (var i = 0; i < n; i++) {
+      var cur = this.snake[i];
+      var prev = this.prevSnake[Math.min(i, this.prevSnake.length - 1)] || cur;
+      var gx = cur.x, gy = cur.y;
+      if (Math.abs(cur.x - prev.x) <= 1 && Math.abs(cur.y - prev.y) <= 1) {
+        gx = prev.x + (cur.x - prev.x) * t;
+        gy = prev.y + (cur.y - prev.y) * t;
+      }
+      pts.push({ x: BX + gx * CELL + CELL / 2, y: BY + gy * CELL + CELL / 2 });
+    }
+
+    var ghost = this.effects.ghost > 0;
+    ctx.save();
+    if (ghost) ctx.globalAlpha = 0.62;
+    ctx.lineCap = "round"; ctx.lineJoin = "round";
+    /* glow underlay */
+    ctx.shadowColor = ghost ? "#b18cff" : "#00ffc8";
+    ctx.shadowBlur = 16;
+    for (i = n - 1; i >= 1; i--) {
+      var f = i / Math.max(n - 1, 1);
+      var hue = ghost ? 262 : 158 + f * 62;           /* teal -> blue-violet tail */
+      ctx.strokeStyle = "hsl(" + hue + ",100%," + (58 - f * 14) + "%)";
+      ctx.lineWidth = CELL * (0.92 - f * 0.52);
+      ctx.beginPath();
+      ctx.moveTo(pts[i].x, pts[i].y);
+      ctx.lineTo(pts[i - 1].x, pts[i - 1].y);
+      ctx.stroke();
+    }
+    ctx.shadowBlur = 0;
+    /* belly highlight */
+    ctx.strokeStyle = "rgba(255,255,255,0.20)";
+    for (i = n - 1; i >= 1; i--) {
+      var f2 = i / Math.max(n - 1, 1);
+      ctx.lineWidth = CELL * (0.40 - f2 * 0.24);
+      ctx.beginPath();
+      ctx.moveTo(pts[i].x, pts[i].y - 2.5);
+      ctx.lineTo(pts[i - 1].x, pts[i - 1].y - 2.5);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    /* head */
+    var hp = pts[0], d = this.dir;
+    ctx.save();
+    if (ghost) ctx.globalAlpha = 0.75;
+    ctx.shadowColor = ghost ? "#b18cff" : "#00ffc8"; ctx.shadowBlur = 18;
+    var hg = ctx.createRadialGradient(hp.x - 3, hp.y - 4, 2, hp.x, hp.y, 13);
+    hg.addColorStop(0, "#d8fff4"); hg.addColorStop(0.5, ghost ? "#b18cff" : "#00e6b0"); hg.addColorStop(1, ghost ? "#6a3df0" : "#009e78");
+    ctx.fillStyle = hg;
+    ctx.beginPath(); ctx.arc(hp.x, hp.y, 12.4, 0, 6.283); ctx.fill();
+    ctx.restore();
+
+    if (this.shield) {
+      ctx.strokeStyle = "rgba(93,255,157," + (0.55 + 0.3 * Math.sin(this.time * 5)) + ")";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.arc(hp.x, hp.y, 17.5, 0, 6.283); ctx.stroke();
+    }
+
+    /* tongue flicker */
+    if (Math.sin(this.time * 7) > 0.55 && this.state === STATE.PLAYING) {
+      var tx = hp.x + d.x * 13, ty = hp.y + d.y * 13;
+      var ex = hp.x + d.x * 21, ey = hp.y + d.y * 21;
+      ctx.strokeStyle = "#ff5d8f"; ctx.lineWidth = 2.2; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(ex, ey);
+      ctx.moveTo(ex, ey); ctx.lineTo(ex + d.x * 4 - d.y * 4, ey + d.y * 4 + d.x * 4);
+      ctx.moveTo(ex, ey); ctx.lineTo(ex + d.x * 4 + d.y * 4, ey + d.y * 4 - d.x * 4);
+      ctx.stroke();
+    }
+
+    /* eyes */
+    var pxv = -d.y, pyv = d.x;
+    [-1, 1].forEach(function (s) {
+      var ex2 = hp.x + d.x * 4.5 + pxv * 5.6 * s;
+      var ey2 = hp.y + d.y * 4.5 + pyv * 5.6 * s;
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath(); ctx.arc(ex2, ey2, 4.4, 0, 6.283); ctx.fill();
+      ctx.fillStyle = "#10142e";
+      ctx.beginPath(); ctx.arc(ex2 + d.x * 1.8, ey2 + d.y * 1.8, 2.3, 0, 6.283); ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath(); ctx.arc(ex2 + d.x * 1.8 - 0.8, ey2 + d.y * 1.8 - 0.8, 0.9, 0, 6.283); ctx.fill();
+    });
+  },
+
+  panel: function (w, h) {
+    var x = (W - w) / 2, y = (H - h) / 2;
+    ctx.fillStyle = "rgba(6,8,26,0.88)";
+    rr(x, y, w, h, 18); ctx.fill();
+    ctx.strokeStyle = "rgba(0,255,200,0.55)"; ctx.lineWidth = 2;
+    rr(x, y, w, h, 18); ctx.stroke();
+    return { x: x, y: y, w: w, h: h };
+  },
+  playButton: function () { return { x: W / 2 - 105, y: H / 2 + 78, w: 210, h: 56 }; },
+  drawPlayButton: function (label) {
+    var b = this.playButton();
+    var pulse = 1 + 0.03 * Math.sin(this.time * 5);
+    ctx.save();
+    ctx.translate(W / 2, b.y + b.h / 2); ctx.scale(pulse, pulse); ctx.translate(-W / 2, -(b.y + b.h / 2));
+    ctx.shadowColor = "#00ffc8"; ctx.shadowBlur = 22;
+    var g = ctx.createLinearGradient(b.x, b.y, b.x, b.y + b.h);
+    g.addColorStop(0, "#00e6b0"); g.addColorStop(1, "#009e78");
+    ctx.fillStyle = g;
+    rr(b.x, b.y, b.w, b.h, 14); ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = "#04241b";
+    ctx.font = "bold 24px 'Segoe UI', Arial, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(label, W / 2, b.y + 37);
+  },
+
+  drawMenu: function () {
+    ctx.fillStyle = "rgba(3,4,14,0.55)"; ctx.fillRect(0, 0, W, H);
+    this.panel(520, 380);
+    ctx.textAlign = "center";
+    ctx.save();
+    ctx.shadowColor = "#00ffc8"; ctx.shadowBlur = 26;
+    ctx.font = "bold 54px 'Segoe UI', Arial, sans-serif";
+    ctx.fillStyle = "#00ffc8";
+    ctx.fillText("NEON SERPENT", W / 2, H / 2 - 108);
+    ctx.restore();
+    ctx.font = "17px 'Segoe UI', Arial, sans-serif";
+    ctx.fillStyle = "#cfe4ff";
+    ctx.fillText("Eat orbs, chain combos, grab power-ups — don't bite yourself!", W / 2, H / 2 - 70);
+    ctx.font = "15px 'Segoe UI', Arial, sans-serif";
+    ctx.fillStyle = "#8fb8ff";
+    ctx.fillText("Golden stars are worth big points. Every level adds hazards.", W / 2, H / 2 - 42);
+    ctx.fillText("Hold SPACE to boost for bonus points.", W / 2, H / 2 - 18);
+    if (this.best > 0) {
+      ctx.font = "bold 17px 'Segoe UI', Arial, sans-serif";
+      ctx.fillStyle = "#ffd84d";
+      ctx.fillText("BEST SCORE: " + this.best, W / 2, H / 2 + 22);
+    }
+    this.drawPlayButton("▶  PLAY");
+  },
+
+  drawOverlay: function (title, sub) {
+    ctx.fillStyle = "rgba(3,4,14,0.55)"; ctx.fillRect(0, 0, W, H);
+    this.panel(420, 200);
+    ctx.textAlign = "center";
+    ctx.font = "bold 42px 'Segoe UI', Arial, sans-serif";
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText(title, W / 2, H / 2 - 18);
+    ctx.font = "16px 'Segoe UI', Arial, sans-serif";
+    ctx.fillStyle = "#8fb8ff";
+    ctx.fillText(sub, W / 2, H / 2 + 24);
+  },
+
+  drawGameOver: function () {
+    ctx.fillStyle = "rgba(3,4,14,0.55)"; ctx.fillRect(0, 0, W, H);
+    this.panel(480, 380);
+    ctx.textAlign = "center";
+    ctx.save();
+    ctx.shadowColor = "#ff5d8f"; ctx.shadowBlur = 22;
+    ctx.font = "bold 48px 'Segoe UI', Arial, sans-serif";
+    ctx.fillStyle = "#ff5d8f";
+    ctx.fillText("GAME OVER", W / 2, H / 2 - 108);
+    ctx.restore();
+    ctx.font = "bold 26px 'Segoe UI', Arial, sans-serif";
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText("Score: " + this.score, W / 2, H / 2 - 58);
+    ctx.font = "17px 'Segoe UI', Arial, sans-serif";
+    ctx.fillStyle = "#8fb8ff";
+    ctx.fillText("Length " + this.snake.length + "   •   Level " + this.level + "   •   Orbs " + this.foods, W / 2, H / 2 - 24);
+    if (this.newBest) {
+      ctx.font = "bold 20px 'Segoe UI', Arial, sans-serif";
+      ctx.fillStyle = "#ffd84d";
+      ctx.fillText("★ NEW BEST! ★", W / 2, H / 2 + 14);
+    } else {
+      ctx.font = "17px 'Segoe UI', Arial, sans-serif";
+      ctx.fillStyle = "#ffd84d";
+      ctx.fillText("Best: " + this.best, W / 2, H / 2 + 14);
+    }
+    this.drawPlayButton("▶  PLAY AGAIN");
+  }
+};
+window.Game = Game;
+
+/* ---------- Responsive fit (retina-aware) ---------- */
+function fit() {
+  var scale = Math.min(window.innerWidth / W, window.innerHeight / H);
+  var dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.style.width = Math.floor(W * scale) + "px";
+  canvas.style.height = Math.floor(H * scale) + "px";
+  canvas.width = Math.floor(W * dpr);
+  canvas.height = Math.floor(H * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener("resize", fit);
+fit();
+
+/* ---------- Input ---------- */
+function toGameCoords(e) {
+  var r = canvas.getBoundingClientRect();
+  var cx = (e.touches && e.touches[0]) ? e.touches[0].clientX : e.clientX;
+  var cy = (e.touches && e.touches[0]) ? e.touches[0].clientY : e.clientY;
+  return { x: (cx - r.left) * W / r.width, y: (cy - r.top) * H / r.height };
+}
+function inRect(p, b) { return p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h; }
+
+function pressAt(p) {
+  AudioSys.init();
+  var bs = Game.buttons();
+  for (var i = 0; i < bs.length; i++) {
+    if (inRect(p, bs[i])) {
+      if (bs[i].id === "pause") Game.togglePause();
+      else if (bs[i].id === "mute") AudioSys.muted = !AudioSys.muted;
+      else if (bs[i].id === "full") toggleFullscreen();
+      return true;
+    }
+  }
+  if ((Game.state === STATE.MENU || Game.state === STATE.OVER) && inRect(p, Game.playButton())) {
+    Game.start(); return true;
+  }
+  return false;
+}
+function toggleFullscreen() {
+  try {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen();
+  } catch (e) {}
+}
+
+var touchStart = null, touchMoved = false, holdTimer = null;
+canvas.addEventListener("mousedown", function (e) {
+  var p = toGameCoords(e);
+  if (!pressAt(p) && Game.state === STATE.PLAYING) Game.boosting = true;
+});
+window.addEventListener("mouseup", function () { Game.boosting = false; });
+canvas.addEventListener("touchstart", function (e) {
+  e.preventDefault();
+  var p = toGameCoords(e);
+  touchStart = p; touchMoved = false;
+  if (pressAt(p)) { touchStart = null; return; }
+  /* press-and-hold boosts if the finger stays still */
+  holdTimer = setTimeout(function () { if (!touchMoved) Game.boosting = true; }, 220);
+}, { passive: false });
+canvas.addEventListener("touchmove", function (e) {
+  e.preventDefault();
+  if (!touchStart) return;
+  var p = toGameCoords(e);
+  var dx = p.x - touchStart.x, dy = p.y - touchStart.y;
+  if (Math.abs(dx) > 24 || Math.abs(dy) > 24) {
+    touchMoved = true; Game.boosting = false;
+    if (Math.abs(dx) > Math.abs(dy)) Game.steer(dx > 0 ? 1 : -1, 0);
+    else Game.steer(0, dy > 0 ? 1 : -1);
+    touchStart = p; /* allow chained swipes without lifting */
+  }
+}, { passive: false });
+canvas.addEventListener("touchend", function (e) {
+  e.preventDefault();
+  if (holdTimer) clearTimeout(holdTimer);
+  Game.boosting = false;
+  touchStart = null;
+}, { passive: false });
+
+window.addEventListener("keydown", function (e) {
+  var k = e.key;
+  if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].indexOf(k) >= 0) e.preventDefault();
+  AudioSys.init();
+  if (k === "ArrowUp" || k === "w" || k === "W") Game.steer(0, -1);
+  else if (k === "ArrowDown" || k === "s" || k === "S") Game.steer(0, 1);
+  else if (k === "ArrowLeft" || k === "a" || k === "A") Game.steer(-1, 0);
+  else if (k === "ArrowRight" || k === "d" || k === "D") Game.steer(1, 0);
+  else if (k === " ") {
+    if (Game.state === STATE.MENU || Game.state === STATE.OVER) Game.start();
+    else Game.boosting = true;
+  }
+  else if (k === "Enter" && (Game.state === STATE.MENU || Game.state === STATE.OVER)) Game.start();
+  else if (k === "p" || k === "P" || k === "Escape") Game.togglePause();
+  else if (k === "m" || k === "M") AudioSys.muted = !AudioSys.muted;
+  else if (k === "f" || k === "F") toggleFullscreen();
+});
+window.addEventListener("keyup", function (e) { if (e.key === " ") Game.boosting = false; });
+
+document.addEventListener("visibilitychange", function () {
+  if (document.hidden && Game.state === STATE.PLAYING) Game.togglePause();
+});
+window.addEventListener("blur", function () {
+  if (Game.state === STATE.PLAYING) Game.togglePause();
+});
+
+/* ---------- Main loop ---------- */
+Game.init();
+var last = performance.now();
+function frame(now) {
+  var dt = Math.min((now - last) / 1000, 0.05);
+  last = now;
+  Game.update(dt);
+  Game.draw();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+
+<script>
+/* ============================================================
+   ADS INTEGRATION PLACEHOLDER
+   This build ships with NO ads and NO third-party SDK.
+   The game calls Ads.showInterstitial() at natural breaks
+   (game start / game over / level clear). To monetize, plug
+   your ad network here, for example:
+     Ads.showInterstitial = function () { yourSdk.showAd(); };
+   Pause/mute the game while an ad is on screen using the
+   PortalSDK.adBreakStart() / adBreakEnd() hooks (where present)
+   or the window.__adPause() / window.__adResume() hooks.
+   Rewarded ads: implement Ads.showRewarded(cb) and call
+   cb(true) when the reward is earned, cb(false) otherwise.
+   ============================================================ */
+window.Ads = {
+  showInterstitial: function () { /* TODO: plug your ad SDK here */ },
+  showRewarded: function (cb) { if (cb) cb(false); }
+};
+</script>
+</body>
+</html>

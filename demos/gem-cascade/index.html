@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Gem Cascade</title>
+<style>
+  html,body{margin:0;padding:0;background:#14092b;height:100%;overflow:hidden;
+    font-family:Arial,Helvetica,sans-serif;-webkit-user-select:none;user-select:none;
+    -webkit-tap-highlight-color:transparent;touch-action:none}
+  #wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+    background:radial-gradient(ellipse at 50% 30%,#2b1155 0%,#14092b 70%)}
+  canvas{display:block;max-width:100vw;max-height:100vh;border-radius:10px;
+    box-shadow:0 10px 50px rgba(0,0,0,.6)}
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="game" width="800" height="600"></canvas></div>
+<!-- GEM CASCADE — match-3 puzzle. Single file, no external assets.
+     Portal integration: window.PortalSDK hooks below (gameplayStart/Stop,
+     adBreakStart/End pause+mute, midroll at game over). Plug the portal
+     SDK (CrazyGames/Poki or your ad network) into those hooks. -->
+<script>
+"use strict";
+/* ============================================================
+   GEM CASCADE — match-3 blitz
+   Swap adjacent gems to match 3+. Cascades multiply your score.
+   Match 4 blasts a whole line, match 5 clears a whole color.
+   Golden gems add time. 90 seconds on the clock.
+   Controls: tap/click two neighbors or swipe. P pause, M mute,
+   F fullscreen.
+   ============================================================ */
+var W = 800, H = 600;
+var COLS = 8, ROWS = 8, CELL = 58;
+var BX = (W - COLS * CELL) / 2, BY = 108;
+var TYPES = 6;
+var canvas = document.getElementById("game");
+var ctx = canvas.getContext("2d");
+
+/* ---------- Portal SDK hooks (no-op until a portal SDK is plugged in) ---------- */
+var PortalSDK = {
+  gameplayStart: function () {
+    try {
+      if (window.CrazyGames && CrazyGames.SDK && CrazyGames.SDK.game) CrazyGames.SDK.game.gameplayStart();
+      if (window.PokiSDK) PokiSDK.gameplayStart();
+    } catch (e) {}
+  },
+  gameplayStop: function () {
+    try {
+      if (window.CrazyGames && CrazyGames.SDK && CrazyGames.SDK.game) CrazyGames.SDK.game.gameplayStop();
+      if (window.PokiSDK) PokiSDK.gameplayStop();
+    } catch (e) {}
+  },
+  adBreakStart: function () { Game.onAdStart(); },
+  adBreakEnd: function () { Game.onAdEnd(); },
+  midroll: function (done) { if (done) done(); }
+};
+window.PortalSDK = PortalSDK;
+
+/* ---------- Audio (synthesized, no files) ---------- */
+var AudioSys = {
+  ctx: null, muted: false, master: null,
+  init: function () {
+    if (this.ctx) { if (this.ctx.state === "suspended") this.ctx.resume(); return; }
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      this.ctx = new AC();
+      this.master = this.ctx.createGain();
+      this.master.gain.value = 0.5;
+      this.master.connect(this.ctx.destination);
+    } catch (e) {}
+  },
+  tone: function (freq, dur, type, vol, slideTo, delay) {
+    if (!this.ctx || this.muted) return;
+    var t = this.ctx.currentTime + (delay || 0);
+    var o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.type = type || "sine";
+    o.frequency.setValueAtTime(freq, t);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(30, slideTo), t + dur);
+    g.gain.setValueAtTime(vol || 0.18, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g); g.connect(this.master);
+    o.start(t); o.stop(t + dur + 0.02);
+  },
+  select: function () { this.tone(700, 0.07, "sine", 0.1); },
+  swap: function () { this.tone(420, 0.12, "sine", 0.12, 640); },
+  bad: function () { this.tone(180, 0.18, "square", 0.08, 120); },
+  match: function (combo) {
+    var base = 520 * Math.pow(1.12, Math.min(combo, 8));
+    this.tone(base, 0.14, "triangle", 0.2);
+    this.tone(base * 1.25, 0.16, "triangle", 0.18, null, 0.05);
+    this.tone(base * 1.5, 0.2, "triangle", 0.16, null, 0.1);
+  },
+  blast: function () { this.tone(160, 0.4, "sawtooth", 0.16, 40); this.tone(900, 0.3, "triangle", 0.14, 1800, 0.03); },
+  golden: function () { this.tone(1180, 0.15, "sine", 0.16); this.tone(1560, 0.22, "sine", 0.14, null, 0.07); },
+  level: function () { var n = [523, 659, 784, 1046]; for (var i = 0; i < n.length; i++) this.tone(n[i], 0.18, "triangle", 0.16, null, i * 0.08); },
+  over: function () { var n = [659, 523, 392, 262]; for (var i = 0; i < n.length; i++) this.tone(n[i], 0.3, "triangle", 0.16, null, i * 0.14); },
+  tick: function () { this.tone(980, 0.06, "square", 0.06); }
+};
+
+/* ---------- Gem visuals: color + shape per type ---------- */
+var GEM_STYLE = [
+  { c1: "#ff8fa3", c2: "#e11d48", glow: "rgba(225,29,72,.55)", shape: "diamond" },
+  { c1: "#93c5fd", c2: "#2563eb", glow: "rgba(37,99,235,.55)", shape: "circle" },
+  { c1: "#86efac", c2: "#16a34a", glow: "rgba(22,163,74,.55)", shape: "square" },
+  { c1: "#fde68a", c2: "#d97706", glow: "rgba(217,119,6,.55)", shape: "triangle" },
+  { c1: "#d8b4fe", c2: "#9333ea", glow: "rgba(147,51,234,.55)", shape: "hex" },
+  { c1: "#67e8f9", c2: "#0891b2", glow: "rgba(8,145,178,.55)", shape: "star" }
+];
+
+function randType() { return Math.floor(Math.random() * TYPES); }
+function cellX(gx) { return BX + gx * CELL + CELL / 2; }
+function cellY(gy) { return BY + gy * CELL + CELL / 2; }
+
+var nextId = 1;
+function makeGem(type, gx, gy, spawnAbove) {
+  return {
+    id: nextId++, type: type, gx: gx, gy: gy,
+    x: cellX(gx), y: spawnAbove ? BY - (spawnAbove) * CELL : cellY(gy),
+    scale: 1, golden: Math.random() < 0.025, clearing: false, wobble: Math.random() * 6.28
+  };
+}
+
+/* ---------- Game state ---------- */
+var Game = {
+  state: "menu",           // menu | playing | paused | over
+  board: [],               // board[gy][gx] = gem
+  phase: "idle",           // idle | swapping | swapback | clearing | falling
+  phaseT: 0,
+  swapA: null, swapB: null,
+  selected: null,
+  score: 0, best: 0, combo: 0, level: 1, nextLevelAt: 4000,
+  timeLeft: 90, lastTickSec: -1,
+  idleTime: 0, hint: null,
+  particles: [], floaters: [], shake: 0,
+  adPaused: false, wasPlayingBeforeAd: false,
+  banner: "", bannerT: 0,
+
+  init: function () {
+    try { this.best = parseInt(localStorage.getItem("gemCascadeBest") || "0", 10) || 0; } catch (e) {}
+    this.newBoard();
+  },
+
+  newBoard: function () {
+    var tries = 0;
+    do {
+      this.board = [];
+      for (var gy = 0; gy < ROWS; gy++) {
+        var row = [];
+        for (var gx = 0; gx < COLS; gx++) {
+          var t;
+          do { t = randType(); }
+          while ((gx >= 2 && row[gx - 1].type === t && row[gx - 2].type === t) ||
+                 (gy >= 2 && this.board[gy - 1][gx].type === t && this.board[gy - 2][gx].type === t));
+          row.push(makeGem(t, gx, gy, 0));
+        }
+        this.board.push(row);
+      }
+      tries++;
+    } while (!this.findMove() && tries < 40);
+    this.phase = "idle"; this.selected = null; this.hint = null; this.idleTime = 0;
+  },
+
+  start: function () {
+    AudioSys.init();
+    this.score = 0; this.combo = 0; this.level = 1; this.nextLevelAt = 4000;
+    this.timeLeft = 90; this.lastTickSec = -1;
+    this.particles = []; this.floaters = [];
+    this.newBoard();
+    this.state = "playing";
+    this.showBanner("Match 3 gems!");
+    PortalSDK.gameplayStart();
+  },
+
+  gameOver: function () {
+    this.state = "over";
+    PortalSDK.gameplayStop();
+    AudioSys.over();
+    if (this.score > this.best) {
+      this.best = this.score;
+      try { localStorage.setItem("gemCascadeBest", String(this.best)); } catch (e) {}
+    }
+    PortalSDK.midroll(function () {});
+  },
+
+  showBanner: function (txt) { this.banner = txt; this.bannerT = 1.6; },
+
+  onAdStart: function () {
+    this.wasPlayingBeforeAd = (this.state === "playing");
+    if (this.wasPlayingBeforeAd) this.state = "paused";
+    this.adPaused = true;
+    if (AudioSys.master) AudioSys.master.gain.value = 0;
+  },
+  onAdEnd: function () {
+    this.adPaused = false;
+    if (AudioSys.master) AudioSys.master.gain.value = 0.5;
+    if (this.wasPlayingBeforeAd && this.state === "paused") this.state = "playing";
+  },
+
+  /* ----- match logic ----- */
+  typeAt: function (gx, gy) {
+    if (gx < 0 || gy < 0 || gx >= COLS || gy >= ROWS) return -1;
+    var g = this.board[gy][gx];
+    return g ? g.type : -1;
+  },
+
+  // Returns {set: {"gx,gy":true}, groups:[{cells:[],type,horizontal}]}
+  findMatches: function () {
+    var set = {}, groups = [], gx, gy, t, len, i;
+    for (gy = 0; gy < ROWS; gy++) {
+      gx = 0;
+      while (gx < COLS) {
+        t = this.typeAt(gx, gy); len = 1;
+        while (gx + len < COLS && this.typeAt(gx + len, gy) === t) len++;
+        if (t >= 0 && len >= 3) {
+          var cells = [];
+          for (i = 0; i < len; i++) { cells.push([gx + i, gy]); set[(gx + i) + "," + gy] = true; }
+          groups.push({ cells: cells, type: t, horizontal: true });
+        }
+        gx += len;
+      }
+    }
+    for (gx = 0; gx < COLS; gx++) {
+      gy = 0;
+      while (gy < ROWS) {
+        t = this.typeAt(gx, gy); len = 1;
+        while (gy + len < ROWS && this.typeAt(gx, gy + len) === t) len++;
+        if (t >= 0 && len >= 3) {
+          var cells2 = [];
+          for (i = 0; i < len; i++) { cells2.push([gx, gy + i]); set[gx + "," + (gy + i)] = true; }
+          groups.push({ cells: cells2, type: t, horizontal: false });
+        }
+        gy += len;
+      }
+    }
+    return { set: set, groups: groups };
+  },
+
+  findMove: function () {
+    var dirs = [[1, 0], [0, 1]];
+    for (var gy = 0; gy < ROWS; gy++) for (var gx = 0; gx < COLS; gx++) {
+      for (var d = 0; d < 2; d++) {
+        var nx = gx + dirs[d][0], ny = gy + dirs[d][1];
+        if (nx >= COLS || ny >= ROWS) continue;
+        var a = this.board[gy][gx], b = this.board[ny][nx];
+        this.board[gy][gx] = b; this.board[ny][nx] = a;
+        var found = this.findMatches().groups.length > 0;
+        this.board[gy][gx] = a; this.board[ny][nx] = b;
+        if (found) return [[gx, gy], [nx, ny]];
+      }
+    }
+    return null;
+  },
+
+  trySwap: function (ax, ay, bx, by) {
+    if (this.state !== "playing" || this.phase !== "idle" || this.timeLeft <= 0) return;
+    if (bx < 0 || by < 0 || bx >= COLS || by >= ROWS) return;
+    var a = this.board[ay][ax], b = this.board[by][bx];
+    if (!a || !b) return;
+    this.board[ay][ax] = b; this.board[by][bx] = a;
+    a.gx = bx; a.gy = by; b.gx = ax; b.gy = ay;
+    this.swapA = a; this.swapB = b;
+    this.phase = "swapping"; this.phaseT = 0.18;
+    this.selected = null; this.hint = null; this.idleTime = 0;
+    AudioSys.swap();
+  },
+
+  resolveSwap: function () {
+    var m = this.findMatches();
+    if (m.groups.length === 0) {
+      // swap back
+      var a = this.swapA, b = this.swapB;
+      this.board[a.gy][a.gx] = b; this.board[b.gy][b.gx] = a;
+      var tx = a.gx, ty = a.gy; a.gx = b.gx; a.gy = b.gy; b.gx = tx; b.gy = ty;
+      this.phase = "swapback"; this.phaseT = 0.18;
+      AudioSys.bad();
+    } else {
+      this.combo = 0;
+      this.beginClear(m);
+    }
+  },
+
+  beginClear: function (m) {
+    this.combo++;
+    var set = m.set, blasted = false, i, gx, gy;
+    // Match 4: blast the whole line. Match 5+: clear the whole color.
+    for (i = 0; i < m.groups.length; i++) {
+      var g = m.groups[i];
+      if (g.cells.length >= 5) {
+        blasted = true;
+        for (gy = 0; gy < ROWS; gy++) for (gx = 0; gx < COLS; gx++)
+          if (this.typeAt(gx, gy) === g.type) set[gx + "," + gy] = true;
+        this.showBanner("COLOR BLAST!");
+      } else if (g.cells.length === 4) {
+        blasted = true;
+        if (g.horizontal) { gy = g.cells[0][1]; for (gx = 0; gx < COLS; gx++) set[gx + "," + gy] = true; }
+        else { gx = g.cells[0][0]; for (gy = 0; gy < ROWS; gy++) set[gx + "," + gy] = true; }
+        this.showBanner("LINE BLAST!");
+      }
+    }
+    var keys = Object.keys(set), gained = 0, goldenCount = 0, cx = 0, cy = 0;
+    for (i = 0; i < keys.length; i++) {
+      var p = keys[i].split(","), x = +p[0], y = +p[1];
+      var gem = this.board[y][x];
+      if (!gem) continue;
+      gem.clearing = true;
+      gained += 10;
+      if (gem.golden) goldenCount++;
+      cx += gem.x; cy += gem.y;
+      this.burst(gem.x, gem.y, GEM_STYLE[gem.type].c2, gem.golden ? 16 : 9);
+    }
+    gained = gained * this.combo;
+    this.score += gained;
+    if (keys.length) {
+      this.floaters.push({ x: cx / keys.length, y: cy / keys.length - 10,
+        text: "+" + gained + (this.combo > 1 ? "  x" + this.combo : ""),
+        t: 0, color: this.combo > 1 ? "#fde68a" : "#ffffff" });
+    }
+    if (goldenCount > 0) {
+      this.timeLeft = Math.min(99, this.timeLeft + 1 * goldenCount);
+      this.floaters.push({ x: W / 2, y: BY - 26, text: "+" + (1 * goldenCount) + "s GOLDEN!", t: 0, color: "#fbbf24" });
+      AudioSys.golden();
+    }
+    if (blasted) { AudioSys.blast(); this.shake = Math.max(this.shake, 7); }
+    else AudioSys.match(this.combo);
+    if (this.combo >= 3) this.showBanner("Cascade x" + this.combo + "!");
+    if (this.score >= this.nextLevelAt) {
+      this.level++; this.nextLevelAt += 4000 + this.level * 1500;
+      this.timeLeft = Math.min(99, this.timeLeft + 10);
+      this.showBanner("LEVEL " + this.level + "  +10s");
+      AudioSys.level();
+    }
+    this.phase = "clearing"; this.phaseT = 0.26;
+  },
+
+  finishClear: function () {
+    for (var gy = 0; gy < ROWS; gy++) for (var gx = 0; gx < COLS; gx++) {
+      var g = this.board[gy][gx];
+      if (g && g.clearing) this.board[gy][gx] = null;
+    }
+    // gravity + refill
+    for (var x = 0; x < COLS; x++) {
+      var write = ROWS - 1;
+      for (var y = ROWS - 1; y >= 0; y--) {
+        if (this.board[y][x]) {
+          var gem = this.board[y][x];
+          this.board[write][x] = gem;
+          if (write !== y) this.board[y][x] = null;
+          gem.gx = x; gem.gy = write;
+          write--;
+        }
+      }
+      var spawn = 1;
+      while (write >= 0) {
+        this.board[write][x] = makeGem(randType(), x, write, spawn++);
+        write--;
+      }
+    }
+    this.phase = "falling"; this.phaseT = 0.34;
+  },
+
+  finishFall: function () {
+    var m = this.findMatches();
+    if (m.groups.length > 0) { this.beginClear(m); return; }
+    this.combo = 0;
+    this.phase = "idle";
+    if (this.timeLeft <= 0) { this.gameOver(); return; }
+    if (!this.findMove()) {
+      this.showBanner("No moves — shuffling!");
+      this.newBoard();
+    }
+  },
+
+  burst: function (x, y, color, n) {
+    for (var i = 0; i < n; i++) {
+      var a = Math.random() * 6.283, sp = 40 + Math.random() * 170;
+      this.particles.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 60,
+        t: 0, life: 0.45 + Math.random() * 0.35, color: color, r: 2 + Math.random() * 3.5 });
+    }
+  },
+
+  update: function (dt) {
+    var i, gy, gx, gem;
+    if (this.bannerT > 0) this.bannerT -= dt;
+    if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 26);
+    for (i = this.particles.length - 1; i >= 0; i--) {
+      var p = this.particles[i];
+      p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 420 * dt;
+      if (p.t >= p.life) this.particles.splice(i, 1);
+    }
+    for (i = this.floaters.length - 1; i >= 0; i--) {
+      var f = this.floaters[i];
+      f.t += dt; f.y -= 42 * dt;
+      if (f.t > 1.1) this.floaters.splice(i, 1);
+    }
+    // gem motion toward cells
+    var k = Math.min(1, dt * 14);
+    for (gy = 0; gy < ROWS; gy++) for (gx = 0; gx < COLS; gx++) {
+      gem = this.board[gy] && this.board[gy][gx];
+      if (!gem) continue;
+      gem.x += (cellX(gem.gx) - gem.x) * k;
+      gem.y += (cellY(gem.gy) - gem.y) * k;
+      if (gem.clearing) gem.scale = Math.max(0, gem.scale - dt * 4.2);
+      else gem.scale += (1 - gem.scale) * Math.min(1, dt * 10);
+    }
+    if (this.state !== "playing") return;
+
+    this.timeLeft -= dt;
+    var sec = Math.ceil(this.timeLeft);
+    if (sec <= 10 && sec > 0 && sec !== this.lastTickSec) { this.lastTickSec = sec; AudioSys.tick(); }
+    if (this.timeLeft <= 0) {
+      this.timeLeft = 0;
+      if (this.phase === "idle") { this.gameOver(); return; }
+    }
+
+    if (this.phase !== "idle") {
+      this.phaseT -= dt;
+      if (this.phaseT <= 0) {
+        if (this.phase === "swapping") this.resolveSwap();
+        else if (this.phase === "swapback") this.phase = "idle";
+        else if (this.phase === "clearing") this.finishClear();
+        else if (this.phase === "falling") this.finishFall();
+      }
+    } else {
+      this.idleTime += dt;
+      if (this.idleTime > 5 && !this.hint) this.hint = this.findMove();
+      if (this.timeLeft <= 0) this.gameOver();
+    }
+  },
+
+  /* ----- drawing ----- */
+  drawGem: function (gem, now) {
+    var st = GEM_STYLE[gem.type];
+    var s = CELL * 0.38 * gem.scale;
+    if (s <= 0.5) return;
+    var pulse = gem.golden ? 1 + Math.sin(now * 6 + gem.wobble) * 0.08 : 1;
+    s *= pulse;
+    ctx.save();
+    ctx.translate(gem.x, gem.y);
+    ctx.shadowColor = gem.golden ? "rgba(251,191,36,.9)" : st.glow;
+    ctx.shadowBlur = gem.golden ? 18 : 10;
+    var grad = ctx.createLinearGradient(-s, -s, s, s);
+    grad.addColorStop(0, gem.golden ? "#fef3c7" : st.c1);
+    grad.addColorStop(1, gem.golden ? "#f59e0b" : st.c2);
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    var i, a;
+    switch (st.shape) {
+      case "diamond":
+        ctx.moveTo(0, -s); ctx.lineTo(s * 0.78, 0); ctx.lineTo(0, s); ctx.lineTo(-s * 0.78, 0); break;
+      case "circle":
+        ctx.arc(0, 0, s * 0.88, 0, 6.283); break;
+      case "square":
+        roundRect(-s * 0.8, -s * 0.8, s * 1.6, s * 1.6, s * 0.28); break;
+      case "triangle":
+        ctx.moveTo(0, -s * 0.95); ctx.lineTo(s * 0.9, s * 0.75); ctx.lineTo(-s * 0.9, s * 0.75); break;
+      case "hex":
+        for (i = 0; i < 6; i++) { a = Math.PI / 3 * i - Math.PI / 2;
+          var px = Math.cos(a) * s * 0.92, py = Math.sin(a) * s * 0.92;
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); } break;
+      case "star":
+        for (i = 0; i < 10; i++) { a = Math.PI / 5 * i - Math.PI / 2;
+          var r = (i % 2 === 0) ? s : s * 0.48;
+          var sx = Math.cos(a) * r, sy = Math.sin(a) * r;
+          if (i === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy); } break;
+    }
+    ctx.closePath(); ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = "rgba(255,255,255,.65)"; ctx.lineWidth = 1.6; ctx.stroke();
+    // facet shine
+    ctx.fillStyle = "rgba(255,255,255,.5)";
+    ctx.beginPath();
+    ctx.ellipse(-s * 0.3, -s * 0.38, s * 0.3, s * 0.16, -0.6, 0, 6.283);
+    ctx.fill();
+    if (gem.golden) {
+      ctx.fillStyle = "#fff7ed";
+      ctx.font = "bold " + Math.round(s * 0.9) + "px Arial";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText("★", 0, 1);
+    }
+    ctx.restore();
+  },
+
+  draw: function (now) {
+    ctx.save();
+    if (this.shake > 0) ctx.translate((Math.random() - 0.5) * this.shake, (Math.random() - 0.5) * this.shake);
+    // background
+    var bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, "#2b1155"); bg.addColorStop(1, "#14092b");
+    ctx.fillStyle = bg; ctx.fillRect(-10, -10, W + 20, H + 20);
+    // sparkles
+    ctx.fillStyle = "rgba(255,255,255,.35)";
+    for (var i = 0; i < 40; i++) {
+      var sx = (i * 197) % W, sy = (i * 131) % H;
+      var tw = 0.5 + 0.5 * Math.sin(now * 2 + i);
+      ctx.globalAlpha = 0.12 + tw * 0.3;
+      ctx.fillRect(sx, sy, 2, 2);
+    }
+    ctx.globalAlpha = 1;
+
+    this.drawHUD(now);
+
+    // board panel
+    ctx.fillStyle = "rgba(255,255,255,.06)";
+    roundRect(BX - 10, BY - 10, COLS * CELL + 20, ROWS * CELL + 20, 16); ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,.18)"; ctx.lineWidth = 2; ctx.stroke();
+    for (var gy = 0; gy < ROWS; gy++) for (var gx = 0; gx < COLS; gx++) {
+      if ((gx + gy) % 2 === 0) {
+        ctx.fillStyle = "rgba(255,255,255,.045)";
+        ctx.fillRect(BX + gx * CELL + 2, BY + gy * CELL + 2, CELL - 4, CELL - 4);
+      }
+    }
+    // hint pulse
+    if (this.hint && this.state === "playing" && this.phase === "idle") {
+      ctx.strokeStyle = "rgba(253,224,71," + (0.45 + 0.4 * Math.sin(now * 6)) + ")";
+      ctx.lineWidth = 3;
+      for (i = 0; i < 2; i++) {
+        roundRect(BX + this.hint[i][0] * CELL + 3, BY + this.hint[i][1] * CELL + 3, CELL - 6, CELL - 6, 10);
+        ctx.stroke();
+      }
+    }
+    // selected
+    if (this.selected) {
+      ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 3;
+      roundRect(BX + this.selected[0] * CELL + 2, BY + this.selected[1] * CELL + 2, CELL - 4, CELL - 4, 10);
+      ctx.stroke();
+    }
+    for (gy = 0; gy < ROWS; gy++) for (gx = 0; gx < COLS; gx++) {
+      var gem = this.board[gy] && this.board[gy][gx];
+      if (gem) this.drawGem(gem, now);
+    }
+    // particles
+    for (i = 0; i < this.particles.length; i++) {
+      var p = this.particles[i];
+      ctx.globalAlpha = Math.max(0, 1 - p.t / p.life);
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.283); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    // floaters
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    for (i = 0; i < this.floaters.length; i++) {
+      var f = this.floaters[i];
+      ctx.globalAlpha = Math.max(0, 1 - f.t / 1.1);
+      ctx.font = "bold 24px Arial";
+      ctx.fillStyle = f.color;
+      ctx.strokeStyle = "rgba(0,0,0,.5)"; ctx.lineWidth = 4;
+      ctx.strokeText(f.text, f.x, f.y); ctx.fillText(f.text, f.x, f.y);
+    }
+    ctx.globalAlpha = 1;
+    // banner
+    if (this.bannerT > 0 && this.state === "playing") {
+      ctx.globalAlpha = Math.min(1, this.bannerT);
+      ctx.font = "bold 40px Arial"; ctx.textAlign = "center";
+      ctx.fillStyle = "#fde68a";
+      ctx.strokeStyle = "rgba(0,0,0,.55)"; ctx.lineWidth = 6;
+      var byy = BY + ROWS * CELL / 2;
+      ctx.strokeText(this.banner, W / 2, byy); ctx.fillText(this.banner, W / 2, byy);
+      ctx.globalAlpha = 1;
+    }
+    ctx.restore();
+
+    if (this.state === "menu") this.drawMenu(now);
+    else if (this.state === "paused") this.drawOverlay("PAUSED", "Tap or press P to resume");
+    else if (this.state === "over") this.drawGameOver();
+  },
+
+  drawHUD: function (now) {
+    ctx.textBaseline = "middle";
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#c4b5fd"; ctx.font = "bold 15px Arial";
+    ctx.fillText("SCORE", 24, 26);
+    ctx.fillStyle = "#ffffff"; ctx.font = "bold 34px Arial";
+    ctx.fillText(String(this.score), 24, 56);
+    ctx.fillStyle = "#c4b5fd"; ctx.font = "bold 15px Arial";
+    ctx.fillText("BEST " + Math.max(this.best, this.score), 24, 86);
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#c4b5fd"; ctx.font = "bold 15px Arial";
+    ctx.fillText("LEVEL " + this.level, W / 2, 26);
+    ctx.fillStyle = this.timeLeft <= 10 && this.state === "playing" ? "#f87171" : "#ffffff";
+    ctx.font = "bold 34px Arial";
+    ctx.fillText(Math.ceil(this.timeLeft) + "s", W / 2, 56);
+    // time bar
+    var bw = 240, bx = W / 2 - bw / 2;
+    ctx.fillStyle = "rgba(255,255,255,.15)";
+    roundRect(bx, 78, bw, 10, 5); ctx.fill();
+    ctx.fillStyle = this.timeLeft <= 10 ? "#ef4444" : "#a78bfa";
+    roundRect(bx, 78, bw * Math.max(0, Math.min(1, this.timeLeft / 90)), 10, 5); ctx.fill();
+    // buttons top-right
+    drawButton(W - 150, 18, 40, 40, this.state === "paused" ? "▶" : "❚❚");
+    drawButton(W - 100, 18, 40, 40, AudioSys.muted ? "✕♪" : "♪");
+    drawButton(W - 50, 18, 40, 40, "⛶");
+    if (this.combo > 1 && this.state === "playing") {
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#fde68a"; ctx.font = "bold 22px Arial";
+      ctx.fillText("COMBO x" + this.combo, W - 24, 86);
+    }
+  },
+
+  drawMenu: function (now) {
+    ctx.fillStyle = "rgba(10,4,28,.72)"; ctx.fillRect(0, 0, W, H);
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    // decorative gems
+    for (var i = 0; i < TYPES; i++) {
+      var demo = { type: i, x: W / 2 + (i - 2.5) * 64, y: 150 + Math.sin(now * 2.4 + i) * 7,
+        scale: 1.15, golden: i === 3, wobble: i };
+      this.drawGem(demo, now);
+    }
+    ctx.font = "bold 64px Arial";
+    var grad = ctx.createLinearGradient(W / 2 - 220, 0, W / 2 + 220, 0);
+    grad.addColorStop(0, "#f472b6"); grad.addColorStop(0.5, "#a78bfa"); grad.addColorStop(1, "#22d3ee");
+    ctx.fillStyle = grad;
+    ctx.fillText("GEM CASCADE", W / 2, 238);
+    ctx.fillStyle = "#e9d5ff"; ctx.font = "20px Arial";
+    ctx.fillText("Swap gems to match 3 or more. Cascades multiply your score!", W / 2, 292);
+    ctx.fillText("Match 4 blasts a line · Match 5 clears a color · Golden ★ = +1s", W / 2, 322);
+    ctx.fillText("90 seconds — how high can you score?", W / 2, 352);
+    if (this.best > 0) { ctx.fillStyle = "#fde68a"; ctx.font = "bold 20px Arial";
+      ctx.fillText("Best: " + this.best, W / 2, 390); }
+    var pulse = 1 + Math.sin(now * 4) * 0.04;
+    ctx.save(); ctx.translate(W / 2, 452); ctx.scale(pulse, pulse);
+    ctx.fillStyle = "#7c3aed";
+    roundRect(-120, -30, 240, 60, 30); ctx.fill();
+    ctx.strokeStyle = "#c4b5fd"; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = "#ffffff"; ctx.font = "bold 28px Arial";
+    ctx.fillText("▶  PLAY", 0, 2);
+    ctx.restore();
+    ctx.fillStyle = "rgba(233,213,255,.7)"; ctx.font = "15px Arial";
+    ctx.fillText("Tap / click / swipe · P pause · M mute · F fullscreen", W / 2, 530);
+  },
+
+  drawOverlay: function (title, sub) {
+    ctx.fillStyle = "rgba(10,4,28,.66)"; ctx.fillRect(0, 0, W, H);
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillStyle = "#ffffff"; ctx.font = "bold 54px Arial";
+    ctx.fillText(title, W / 2, H / 2 - 30);
+    ctx.fillStyle = "#e9d5ff"; ctx.font = "20px Arial";
+    ctx.fillText(sub, W / 2, H / 2 + 24);
+  },
+
+  drawGameOver: function () {
+    ctx.fillStyle = "rgba(10,4,28,.74)"; ctx.fillRect(0, 0, W, H);
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillStyle = "#ffffff"; ctx.font = "bold 56px Arial";
+    ctx.fillText("TIME'S UP!", W / 2, 190);
+    ctx.fillStyle = "#c4b5fd"; ctx.font = "bold 18px Arial";
+    ctx.fillText("FINAL SCORE", W / 2, 248);
+    ctx.fillStyle = "#fde68a"; ctx.font = "bold 64px Arial";
+    ctx.fillText(String(this.score), W / 2, 300);
+    ctx.fillStyle = "#e9d5ff"; ctx.font = "20px Arial";
+    ctx.fillText("Level " + this.level + "   ·   Best " + this.best, W / 2, 352);
+    ctx.fillStyle = "#7c3aed";
+    roundRect(W / 2 - 130, 398, 260, 60, 30); ctx.fill();
+    ctx.strokeStyle = "#c4b5fd"; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = "#ffffff"; ctx.font = "bold 26px Arial";
+    ctx.fillText("↻  PLAY AGAIN", W / 2, 430);
+  }
+};
+
+function roundRect(x, y, w, h, r) {
+  r = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+function drawButton(x, y, w, h, label) {
+  ctx.fillStyle = "rgba(255,255,255,.12)";
+  roundRect(x, y, w, h, 10); ctx.fill();
+  ctx.strokeStyle = "rgba(255,255,255,.3)"; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.fillStyle = "#ffffff"; ctx.font = "bold 17px Arial";
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillText(label, x + w / 2, y + h / 2 + 1);
+}
+
+/* ---------- Input ---------- */
+function toGameCoords(e) {
+  var rect = canvas.getBoundingClientRect();
+  var cx = (e.touches && e.touches[0]) ? e.touches[0].clientX : e.clientX;
+  var cy = (e.touches && e.touches[0]) ? e.touches[0].clientY : e.clientY;
+  return { x: (cx - rect.left) * W / rect.width, y: (cy - rect.top) * H / rect.height };
+}
+function cellFromPoint(p) {
+  var gx = Math.floor((p.x - BX) / CELL), gy = Math.floor((p.y - BY) / CELL);
+  if (gx < 0 || gy < 0 || gx >= COLS || gy >= ROWS) return null;
+  return [gx, gy];
+}
+var pressStart = null;
+
+function handlePress(p) {
+  AudioSys.init();
+  // top-right buttons
+  if (p.y >= 18 && p.y <= 58) {
+    if (p.x >= W - 150 && p.x <= W - 110) { togglePause(); return; }
+    if (p.x >= W - 100 && p.x <= W - 60) { AudioSys.muted = !AudioSys.muted; return; }
+    if (p.x >= W - 50 && p.x <= W - 10) { toggleFullscreen(); return; }
+  }
+  if (Game.state === "menu") {
+    if (Math.abs(p.x - W / 2) < 130 && Math.abs(p.y - 452) < 40) Game.start();
+    return;
+  }
+  if (Game.state === "over") {
+    if (Math.abs(p.x - W / 2) < 140 && Math.abs(p.y - 428) < 40) Game.start();
+    return;
+  }
+  if (Game.state === "paused") { Game.state = "playing"; return; }
+  pressStart = { p: p, cell: cellFromPoint(p) };
+}
+function handleRelease(p) {
+  if (!pressStart || Game.state !== "playing") { pressStart = null; return; }
+  var start = pressStart; pressStart = null;
+  if (!start.cell) return;
+  var dx = p.x - start.p.x, dy = p.y - start.p.y;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) > 24) {
+    // swipe swap
+    var dir = Math.abs(dx) > Math.abs(dy) ? [dx > 0 ? 1 : -1, 0] : [0, dy > 0 ? 1 : -1];
+    Game.trySwap(start.cell[0], start.cell[1], start.cell[0] + dir[0], start.cell[1] + dir[1]);
+    return;
+  }
+  // tap select / tap neighbor
+  var cell = start.cell;
+  if (Game.selected) {
+    var s = Game.selected;
+    if (Math.abs(s[0] - cell[0]) + Math.abs(s[1] - cell[1]) === 1) {
+      Game.trySwap(s[0], s[1], cell[0], cell[1]);
+      return;
+    }
+  }
+  Game.selected = cell;
+  Game.idleTime = 0; Game.hint = null;
+  AudioSys.select();
+}
+canvas.addEventListener("mousedown", function (e) { handlePress(toGameCoords(e)); });
+canvas.addEventListener("mouseup", function (e) { handleRelease(toGameCoords(e)); });
+canvas.addEventListener("touchstart", function (e) { e.preventDefault(); handlePress(toGameCoords(e)); }, { passive: false });
+canvas.addEventListener("touchend", function (e) {
+  e.preventDefault();
+  var t = e.changedTouches && e.changedTouches[0];
+  if (t) {
+    var rect = canvas.getBoundingClientRect();
+    handleRelease({ x: (t.clientX - rect.left) * W / rect.width, y: (t.clientY - rect.top) * H / rect.height });
+  }
+}, { passive: false });
+
+function togglePause() {
+  if (Game.state === "playing") { Game.state = "paused"; PortalSDK.gameplayStop(); }
+  else if (Game.state === "paused") { Game.state = "playing"; PortalSDK.gameplayStart(); }
+}
+function toggleFullscreen() {
+  try {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen();
+  } catch (e) {}
+}
+document.addEventListener("keydown", function (e) {
+  var k = e.key.toLowerCase();
+  if (k === "p" || k === "escape") togglePause();
+  else if (k === "m") AudioSys.muted = !AudioSys.muted;
+  else if (k === "f") toggleFullscreen();
+  else if (k === " " || k === "enter") {
+    e.preventDefault(); AudioSys.init();
+    if (Game.state === "menu" || Game.state === "over") Game.start();
+  }
+});
+document.addEventListener("visibilitychange", function () {
+  if (document.hidden && Game.state === "playing") { Game.state = "paused"; PortalSDK.gameplayStop(); }
+});
+window.addEventListener("blur", function () {
+  if (Game.state === "playing") { Game.state = "paused"; PortalSDK.gameplayStop(); }
+});
+
+/* ---------- Responsive fit (retina-aware) ---------- */
+function fit() {
+  var scale = Math.min(window.innerWidth / W, window.innerHeight / H);
+  var dpr = Math.min(2, window.devicePixelRatio || 1);
+  canvas.style.width = Math.floor(W * scale) + "px";
+  canvas.style.height = Math.floor(H * scale) + "px";
+  canvas.width = Math.floor(W * scale * dpr);
+  canvas.height = Math.floor(H * scale * dpr);
+  ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+}
+window.addEventListener("resize", fit);
+fit();
+
+/* ---------- Main loop ---------- */
+Game.init();
+var lastTs = 0;
+function frame(ts) {
+  var dt = Math.min(0.05, (ts - lastTs) / 1000 || 0.016);
+  lastTs = ts;
+  Game.update(dt);
+  Game.draw(ts / 1000);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+
+<script>
+/* ============================================================
+   ADS INTEGRATION PLACEHOLDER
+   This build ships with NO ads and NO third-party SDK.
+   The game calls Ads.showInterstitial() at natural breaks
+   (game start / game over / level clear). To monetize, plug
+   your ad network here, for example:
+     Ads.showInterstitial = function () { yourSdk.showAd(); };
+   Pause/mute the game while an ad is on screen using the
+   PortalSDK.adBreakStart() / adBreakEnd() hooks (where present)
+   or the window.__adPause() / window.__adResume() hooks.
+   Rewarded ads: implement Ads.showRewarded(cb) and call
+   cb(true) when the reward is earned, cb(false) otherwise.
+   ============================================================ */
+window.Ads = {
+  showInterstitial: function () { /* TODO: plug your ad SDK here */ },
+  showRewarded: function (cb) { if (cb) cb(false); }
+};
+</script>
+</body>
+</html>
