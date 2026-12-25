@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EAA / ADA Accessibility for E-Commerce — Audit, Code Fixes &amp; Monitoring</title>
+<meta name="description" content="Manual WCAG 2.1 AA accessibility audit and code fixes for Shopify, WooCommerce and WordPress stores selling to the EU and US. No overlay widget. Sprint €1,497, monitoring €297/month.">
+<meta name="robots" content="noindex, nofollow">
+<style>
+  :root{
+    --bg:#f6f4ee;
+    --surface:#ffffff;
+    --ink:#16211c;
+    --muted:#3c4a42;
+    --primary:#0c4a38;
+    --primary-dark:#083528;
+    --accent:#8a3d06;
+    --accent-soft:#f3e2cf;
+    --line:#d8d2c4;
+    --dark:#0e2a22;
+    --dark-text:#f2f5f1;
+    --dark-muted:#cfe0d4;
+    --dark-accent:#f0c674;
+    --focus:#8a3d06;
+    --radius:18px;
+    --max:1120px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    font-size:1.0625rem;
+    line-height:1.65;
+    -webkit-font-smoothing:antialiased;
+  }
+  h1,h2,h3{font-family:Georgia,"Iowan Old Style","Times New Roman",serif;line-height:1.15;color:var(--ink)}
+  a{color:var(--primary);text-underline-offset:3px}
+  a:hover{color:var(--accent)}
+  :focus-visible{
+    outline:3px solid var(--focus);
+    outline-offset:3px;
+    border-radius:4px;
+  }
+  .dark :focus-visible,.site-footer :focus-visible{outline-color:var(--dark-accent)}
+  .skip-link{
+    position:absolute;left:1rem;top:-4rem;z-index:50;
+    background:var(--primary-dark);color:#fff;
+    padding:.75rem 1.25rem;border-radius:0 0 10px 10px;
+    font-weight:700;text-decoration:none;
+    transition:top .15s ease;
+  }
+  .skip-link:focus{top:0;color:#fff}
+  .wrap{max-width:var(--max);margin:0 auto;padding:0 1.25rem}
+
+  /* Header */
+  .site-header{
+    border-bottom:1px solid var(--line);
+    background:var(--bg);
+  }
+  .site-header .wrap{
+    display:flex;flex-wrap:wrap;align-items:center;gap:.75rem 1.5rem;
+    padding-top:1rem;padding-bottom:1rem;
+  }
+  .brand{display:flex;align-items:center;gap:.7rem;margin:0;font-size:1.05rem}
+  .brand svg{flex:0 0 auto}
+  .brand .brand-name{font-family:Georgia,"Times New Roman",serif;font-weight:700;font-size:1.15rem;letter-spacing:.01em}
+  .brand .brand-sub{display:block;font-family:inherit;font-weight:400;font-size:.82rem;color:var(--muted)}
+  .lang-switch{margin-left:auto;display:flex;align-items:center;gap:.4rem}
+  .lang-switch .lang-label{font-size:.85rem;color:var(--muted);margin-right:.25rem}
+  .lang-btn{
+    min-height:44px;min-width:52px;padding:.5rem .8rem;
+    border:1.5px solid var(--primary);border-radius:999px;
+    background:transparent;color:var(--primary);
+    font:inherit;font-size:.92rem;font-weight:700;cursor:pointer;
+  }
+  .lang-btn:hover{background:var(--accent-soft)}
+  .lang-btn[aria-pressed="true"]{background:var(--primary);color:#fff}
+
+  /* Hero */
+  .hero{position:relative;overflow:hidden;padding:3.5rem 0 3rem}
+  .hero .wrap{position:relative;z-index:1}
+  .hero-art{position:absolute;z-index:0;inset:auto -120px -160px auto;width:520px;height:520px;opacity:.5;pointer-events:none}
+  .eyebrow{
+    display:inline-block;margin:0 0 1rem;padding:.3rem .8rem;
+    border:1.5px solid var(--accent);border-radius:999px;
+    color:var(--accent);font-size:.82rem;font-weight:700;
+    letter-spacing:.12em;text-transform:uppercase;background:var(--surface);
+  }
+  .hero h2{font-size:clamp(2rem,5.2vw,3.4rem);margin:0 0 1.1rem;max-width:19ch}
+  .lead{font-size:1.22rem;color:var(--muted);max-width:62ch;margin:0 0 1.8rem}
+  .cta-row{display:flex;flex-wrap:wrap;gap:.8rem;align-items:center;margin:0 0 1rem}
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:.5rem;
+    min-height:52px;padding:.8rem 1.6rem;border-radius:999px;
+    font-weight:700;font-size:1rem;text-decoration:none;border:2px solid var(--primary);
+  }
+  .btn-primary{background:var(--primary);color:#fff}
+  .btn-primary:hover{background:var(--primary-dark);color:#fff}
+  .btn-ghost{background:transparent;color:var(--primary)}
+  .btn-ghost:hover{background:var(--accent-soft);color:var(--primary-dark)}
+  .cta-note{color:var(--muted);font-size:.95rem;margin:0}
+  .stats{
+    list-style:none;margin:2.6rem 0 0;padding:0;
+    display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1rem;
+  }
+  .stats li{
+    background:var(--surface);border:1px solid var(--line);border-top:4px solid var(--primary);
+    border-radius:var(--radius);padding:1.2rem 1.3rem;
+  }
+  .stats .stat-num{display:block;font-family:Georgia,"Times New Roman",serif;font-size:2rem;font-weight:700;color:var(--primary);line-height:1.1}
+  .stats .stat-txt{display:block;margin-top:.4rem;color:var(--muted);font-size:.97rem}
+
+  /* Sections */
+  section.block{padding:3rem 0}
+  section.block.alt{background:var(--surface);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+  .block h2{font-size:clamp(1.6rem,3.4vw,2.3rem);margin:0 0 .7rem;max-width:28ch}
+  .block .intro{color:var(--muted);max-width:68ch;margin:0 0 2rem;font-size:1.08rem}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:1rem}
+  .card{
+    background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+    padding:1.5rem;
+  }
+  .alt .card{background:var(--bg)}
+  .card h3{font-size:1.22rem;margin:.7rem 0 .5rem}
+  .card p{margin:0;color:var(--muted)}
+  .card .icon{width:44px;height:44px;border-radius:12px;background:var(--primary);display:flex;align-items:center;justify-content:center}
+  .path{
+    list-style:none;margin:0 0 2rem;padding:0;
+    display:flex;flex-wrap:wrap;gap:.55rem;align-items:center;
+  }
+  .path li{
+    background:var(--primary);color:#fff;font-weight:700;font-size:.95rem;
+    padding:.55rem 1rem;border-radius:999px;
+  }
+  .path li.sep{background:none;color:var(--accent);padding:0;font-size:1.1rem}
+  .checklist{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:.7rem 2rem}
+  .checklist li{padding-left:1.9rem;position:relative;color:var(--ink)}
+  .checklist li::before{
+    content:"✓";position:absolute;left:0;top:.05rem;
+    width:1.35rem;height:1.35rem;border-radius:50%;
+    background:var(--primary);color:#fff;font-weight:700;font-size:.85rem;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .checklist li span{color:var(--muted)}
+
+  /* Pricing */
+  .pricing{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.2rem;align-items:stretch}
+  .price-card{
+    background:var(--surface);border:1.5px solid var(--line);border-radius:22px;
+    padding:2rem;display:flex;flex-direction:column;
+  }
+  .price-card.featured{border:2.5px solid var(--primary);box-shadow:0 18px 40px rgba(12,74,56,.16)}
+  .price-tag{
+    align-self:flex-start;margin:0 0 .9rem;padding:.25rem .75rem;border-radius:999px;
+    background:var(--accent-soft);color:var(--accent);font-size:.8rem;font-weight:700;
+    letter-spacing:.1em;text-transform:uppercase;
+  }
+  .price-card h3{font-size:1.45rem;margin:0 0 .4rem}
+  .price{font-family:Georgia,"Times New Roman",serif;font-size:2.7rem;font-weight:700;color:var(--primary);line-height:1.05;margin:.4rem 0 .2rem}
+  .price .per{font-size:1.05rem;font-family:inherit;font-weight:400;color:var(--muted)}
+  .price-card .for{color:var(--muted);margin:0 0 1.2rem}
+  .price-card ul{margin:0 0 1.6rem;padding-left:1.2rem;color:var(--ink)}
+  .price-card ul li{margin-bottom:.45rem}
+  .price-card ul li span{color:var(--muted)}
+  .price-card .btn{margin-top:auto}
+  .market-note{color:var(--muted);font-size:.95rem;margin:1.4rem 0 0;max-width:75ch}
+
+  /* Dark band */
+  .dark{background:var(--dark);color:var(--dark-text)}
+  .dark h2,.dark h3{color:var(--dark-text)}
+  .dark .intro{color:var(--dark-muted)}
+  .dark .card{background:#123a2f;border-color:#1f5142}
+  .dark .card p{color:var(--dark-muted)}
+  .dark .card .icon{background:var(--dark-accent)}
+  .dark a{color:var(--dark-accent)}
+  .dark .btn-primary{background:var(--dark-accent);border-color:var(--dark-accent);color:#241a05}
+  .dark .btn-primary:hover{background:#f6d38d;color:#241a05}
+
+  /* Process + FAQ */
+  .steps{list-style:none;counter-reset:step;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:1rem}
+  .steps li{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:1.4rem}
+  .alt .steps li{background:var(--bg)}
+  .steps li::before{
+    counter-increment:step;content:counter(step);
+    display:flex;align-items:center;justify-content:center;
+    width:2.4rem;height:2.4rem;border-radius:50%;
+    background:var(--accent);color:#fff;font-weight:700;font-size:1.1rem;margin-bottom:.8rem;
+  }
+  .steps h3{font-size:1.12rem;margin:0 0 .4rem}
+  .steps p{margin:0;color:var(--muted);font-size:.98rem}
+  .faq{max-width:820px}
+  .faq details{
+    background:var(--surface);border:1px solid var(--line);border-radius:14px;
+    padding:1.1rem 1.3rem;margin-bottom:.8rem;
+  }
+  .alt .faq details{background:var(--bg)}
+  .faq summary{font-weight:700;cursor:pointer;padding:.5rem 0}
+  .faq details p{color:var(--muted);margin:.6rem 0 0}
+
+  /* Footer */
+  .site-footer{background:var(--dark);color:var(--dark-muted);padding:2.6rem 0 3rem;font-size:.94rem}
+  .site-footer h2{color:var(--dark-text);font-size:1.15rem;margin:0 0 .6rem}
+  .site-footer a{color:var(--dark-accent)}
+  .site-footer p{max-width:85ch;margin:0 0 .8rem}
+  .visually-hidden{
+    position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;
+    overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0;
+  }
+  @media (max-width:640px){
+    .hero{padding:2.4rem 0 2.2rem}
+    .lang-switch{margin-left:0}
+    .btn{width:100%}
+    .price{font-size:2.3rem}
+  }
+  @media (prefers-reduced-motion:reduce){
+    html{scroll-behavior:auto}
+    .skip-link{transition:none}
+  }
+</style>
+<noscript><style>
+  .lang-panel[hidden]{display:block}
+  .lang-switch{display:none}
+</style></noscript>
+</head>
+<body>
+<a class="skip-link" href="#main" id="skip-link">Skip to main content</a>
+
+<header class="site-header">
+  <div class="wrap">
+    <h1 class="brand">
+      <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+        <circle cx="20" cy="20" r="18" fill="#0c4a38"/>
+        <circle cx="20" cy="11" r="3.2" fill="#f0c674"/>
+        <path d="M10 16.5c6.5 2 13.5 2 20 0" stroke="#ffffff" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+        <path d="M20 19v6M20 25l-4.5 6M20 25l4.5 6" stroke="#ffffff" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span>
+        <span class="brand-name">Commerce Access</span>
+        <span class="brand-sub" id="brand-sub">EAA / ADA accessibility for e-commerce</span>
+      </span>
+    </h1>
+    <nav class="lang-switch" aria-label="Language / Idioma / Idioma">
+      <span class="lang-label" aria-hidden="true">EN · PT · ES</span>
+      <button type="button" class="lang-btn" data-set-lang="en" aria-pressed="true" lang="en">English</button>
+      <button type="button" class="lang-btn" data-set-lang="pt-BR" aria-pressed="false" lang="pt-BR">Português</button>
+      <button type="button" class="lang-btn" data-set-lang="es" aria-pressed="false" lang="es">Español</button>
+    </nav>
+  </div>
+</header>
+
+<main id="main" tabindex="-1">
+<p class="visually-hidden" role="status" id="lang-status"></p>
+
+<!-- ================= ENGLISH ================= -->
+<div class="lang-panel" data-panel="en" lang="en">
+  <section class="hero" aria-labelledby="en-hero-title">
+    <svg class="hero-art" viewBox="0 0 200 200" aria-hidden="true" focusable="false">
+      <circle cx="100" cy="100" r="88" fill="none" stroke="#0c4a38" stroke-width="1.5"/>
+      <circle cx="100" cy="100" r="64" fill="none" stroke="#8a3d06" stroke-width="1.5"/>
+      <circle cx="100" cy="100" r="40" fill="none" stroke="#0c4a38" stroke-width="1.5"/>
+      <circle cx="100" cy="100" r="10" fill="#8a3d06"/>
+    </svg>
+    <div class="wrap">
+      <p class="eyebrow">EAA · ADA · WCAG 2.1 AA / EN 301 549</p>
+      <h2 id="en-hero-title">Make your store usable by everyone — before a regulator or a lawsuit does it for you.</h2>
+      <p class="lead">Manual accessibility audit, fixes written into your theme code, an accessibility statement and a before/after evidence dossier — for Shopify, WooCommerce and WordPress stores selling to customers in the EU and the US. No overlay widget. No empty promises.</p>
+      <p class="cta-row">
+        <a class="btn btn-primary" href="mailto:agenteyelsew@gmail.com?subject=EAA%2FADA%20accessibility%20sprint%20%E2%80%94%20my%20store">Request the sprint by email</a>
+        <a class="btn btn-ghost" href="#en-pricing">See pricing</a>
+      </p>
+      <p class="cta-note">Paid engagement only — there is no free trial and no free audit. Support by email in English, Portuguese and Spanish.</p>
+      <ul class="stats">
+        <li><span class="stat-num">28 Jun 2025</span><span class="stat-txt">The European Accessibility Act (EAA) now applies to e-commerce services sold to EU consumers — including sellers based outside the EU.</span></li>
+        <li><span class="stat-num">94.8%</span><span class="stat-txt">of the top one million homepages had detectable WCAG failures in the WebAIM Million 2025 study, averaging 50+ errors per page.</span></li>
+        <li><span class="stat-num">~4,000</span><span class="stat-txt">ADA website lawsuits were filed in the US in 2025, around 70% of them against online retail.</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="block alt" aria-labelledby="en-why-title">
+    <div class="wrap">
+      <h2 id="en-why-title">Why stores are acting now</h2>
+      <p class="intro">Accessibility stopped being a “nice to have”. It is a legal obligation with deadlines that have already passed, enforcement that has already started, and a customer base that cannot check out when your store blocks them.</p>
+      <div class="cards">
+        <article class="card">
+          <div class="icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M12 3v18M5 7l7-4 7 4M3 13l2-6 2 6a3.5 3.5 0 0 1-4 0Zm14 0 2-6 2 6a3.5 3.5 0 0 1-4 0Z"/></svg></div>
+          <h3>Enforcement is real</h3>
+          <p>Authorities in Sweden, the Netherlands and France have opened EAA cases, and courts have ordered remediation with daily fines. Maximum fines reach €100,000 in Germany and more elsewhere. Only microenterprises providing services (fewer than 10 staff <em>and</em> up to €2M turnover) are exempt.</p>
+        </article>
+        <article class="card">
+          <div class="icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3M8.5 11h5"/></svg></div>
+          <h3>Scanners see only part of it</h3>
+          <p>Automated tools catch roughly 30–40% of accessibility problems. The rest — keyboard traps, invisible focus, broken heading structure, form errors a screen reader never announces — only shows up in manual testing. That manual work is exactly what we do.</p>
+        </article>
+        <article class="card">
+          <div class="icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M4 4l16 16M9 5.5A8 8 0 0 1 20 12a13 13 0 0 1-3 3.4M6 8.2A12.6 12.6 0 0 0 4 12c2 3.6 4.8 5.5 8 5.5 1.5 0 2.9-.4 4.2-1.1"/><circle cx="12" cy="12" r="3"/></svg></div>
+          <h3>Overlay widgets don’t protect you</h3>
+          <p>Accessibility overlays were discredited: in 2025 the FTC fined accessiBe US$1 million over false compliance claims, and stores using widgets kept getting sued. We fix the code itself — the only fix that holds up.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" aria-labelledby="en-scope-title">
+    <div class="wrap">
+      <h2 id="en-scope-title">What we audit and fix: your revenue path</h2>
+      <p class="intro">We focus on the pages that make you money — the journey from landing to paid order — against WCAG 2.1 AA / EN 301 549, the standard behind both the EAA and ADA website cases.</p>
+      <ol class="path" aria-label="Pages in scope">
+        <li>Home</li><li class="sep" aria-hidden="true">→</li>
+        <li>Search &amp; category</li><li class="sep" aria-hidden="true">→</li>
+        <li>Product</li><li class="sep" aria-hidden="true">→</li>
+        <li>Cart</li><li class="sep" aria-hidden="true">→</li>
+        <li>Checkout</li><li class="sep" aria-hidden="true">→</li>
+        <li>Account</li>
+      </ol>
+      <ul class="checklist">
+        <li>Keyboard navigation <span>— every action reachable, no traps, logical order</span></li>
+        <li>Visible focus <span>— shoppers always see where they are</span></li>
+        <li>Screen-reader semantics <span>— headings, landmarks, labels, names and roles</span></li>
+        <li>Colour contrast <span>— text and controls readable at WCAG AA ratios</span></li>
+        <li>Images &amp; media <span>— meaningful alternative text, no text baked into images</span></li>
+        <li>Forms &amp; errors <span>— labels, instructions and error messages that get announced</span></li>
+        <li>Touch targets &amp; zoom <span>— usable on mobile, survives 200% zoom</span></li>
+        <li>Motion &amp; pop-ups <span>— no flashing content, dialogs that behave</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="block alt" id="en-pricing" aria-labelledby="en-pricing-title">
+    <div class="wrap">
+      <h2 id="en-pricing-title">Pricing</h2>
+      <p class="intro">Two offers, fixed prices, agreed in writing before any work starts. No free trial, no overlay licence, no surprise invoice.</p>
+      <div class="pricing">
+        <article class="price-card featured">
+          <p class="price-tag">Start here</p>
+          <h3>Accessibility Sprint</h3>
+          <p class="price">€1,497 <span class="per">one-time</span></p>
+          <p class="for">One store, one theme, the full revenue path — audited, fixed and evidenced.</p>
+          <ul>
+            <li>Manual + automated audit <span>(WCAG 2.1 AA / EN 301 549)</span></li>
+            <li>Fixes written into your theme code <span>— Shopify, WooCommerce or WordPress</span></li>
+            <li>Work on a duplicate theme / staging first <span>whenever the platform allows</span></li>
+            <li>Accessibility statement <span>drafted for your store</span></li>
+            <li>Before/after evidence dossier <span>— what was broken, what changed, retest results</span></li>
+            <li>Retest of every fixed item <span>before handover</span></li>
+          </ul>
+          <a class="btn btn-primary" href="mailto:agenteyelsew@gmail.com?subject=EAA%2FADA%20accessibility%20sprint%20%E2%80%94%20my%20store">Request the sprint — €1,497</a>
+        </article>
+        <article class="price-card">
+          <p class="price-tag">Stay compliant</p>
+          <h3>Monitoring</h3>
+          <p class="price">€297 <span class="per">/ month</span></p>
+          <p class="for">Themes, apps and new content break accessibility quietly. We catch it monthly.</p>
+          <ul>
+            <li>Monthly automated scan <span>+ manual spot checks on key pages</span></li>
+            <li>Regression report <span>— what changed, what it affects, what we fixed</span></li>
+            <li>Small theme/content fixes included</li>
+            <li>Larger changes quoted <span>before any work — never billed by surprise</span></li>
+            <li>Updated evidence file <span>for your records</span></li>
+          </ul>
+          <a class="btn btn-ghost" href="mailto:agenteyelsew@gmail.com?subject=Accessibility%20monitoring%20%E2%80%94%20my%20store">Ask about monitoring — €297/month</a>
+        </article>
+      </div>
+      <p class="market-note">For comparison, published agency pricing typically runs €2,500–€10,000 for a manual audit alone, €5,000–€20,000 for remediation, and from €1,500/month for monitoring. Our prices are lower because we are a lean, remote, text-first service — not because the work is automated. The audit and the fixes are manual.</p>
+    </div>
+  </section>
+
+  <section class="block" aria-labelledby="en-process-title">
+    <div class="wrap">
+      <h2 id="en-process-title">How it works</h2>
+      <p class="intro">Everything by email, in English, Portuguese or Spanish. You always know the scope, the price and the next step before you commit.</p>
+      <ol class="steps">
+        <li><h3>Email us your store</h3><p>Send your store URL, platform (Shopify / WooCommerce / WordPress) and the countries you sell to: <a href="mailto:agenteyelsew@gmail.com?subject=EAA%2FADA%20accessibility%20sprint%20%E2%80%94%20my%20store">agenteyelsew@gmail.com</a>.</p></li>
+        <li><h3>Scope confirmed in writing</h3><p>We confirm what is in scope, the fixed price, the timeline and the payment terms by email — before any payment.</p></li>
+        <li><h3>Audit, then fixes</h3><p>Manual audit of the revenue path, then fixes in a duplicate theme or staging wherever possible, so your live store is never the test bed.</p></li>
+        <li><h3>Retest &amp; handover</h3><p>Every fixed item is retested. You receive the accessibility statement and the before/after evidence dossier.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="block dark" aria-labelledby="en-honest-title">
+    <div class="wrap">
+      <h2 id="en-honest-title">What we will not promise you</h2>
+      <p class="intro">Anyone who guarantees “100% compliance” or legal immunity is selling you the same fiction the overlay vendors sold. Here is our line, in writing:</p>
+      <div class="cards">
+        <article class="card"><h3>No overlay widget</h3><p>We do not install, resell or recommend accessibility overlays. Fixes go into your code, where they actually work for your customers.</p></article>
+        <article class="card"><h3>No “100% compliant” claim</h3><p>We deliver verifiable fixes and evidence against WCAG 2.1 AA / EN 301 549 within the agreed scope. No honest provider can certify total conformity of a living store.</p></article>
+        <article class="card"><h3>No legal immunity</h3><p>Our work reduces your risk and documents your good-faith effort. It is not legal advice and cannot guarantee that no regulator or claimant will ever contact you.</p></article>
+      </div>
+      <p class="cta-row" style="margin-top:2rem">
+        <a class="btn btn-primary" href="mailto:agenteyelsew@gmail.com?subject=EAA%2FADA%20accessibility%20sprint%20%E2%80%94%20my%20store">Email agenteyelsew@gmail.com</a>
+      </p>
+    </div>
+  </section>
+
+  <section class="block alt" aria-labelledby="en-faq-title">
+    <div class="wrap">
+      <h2 id="en-faq-title">Frequently asked questions</h2>
+      <div class="faq">
+        <details>
+          <summary>Does the EAA apply to my store if I’m outside the EU?</summary>
+          <p>Yes — the EAA covers e-commerce services offered to consumers in the EU, wherever the seller is based. The exemption is narrow: microenterprises providing services (fewer than 10 staff and up to €2M annual turnover). If you are above that and sell into the EU, assume it applies and get advice for your specific case.</p>
+        </details>
+        <details>
+          <summary>Which platforms do you work on?</summary>
+          <p>Shopify, WooCommerce and WordPress themes. Note that parts of third-party checkouts (for example Shopify’s) can only be changed as far as the platform allows — we state exactly what is and is not fixable in your scope confirmation, before payment.</p>
+        </details>
+        <details>
+          <summary>Do you guarantee compliance or protection from lawsuits?</summary>
+          <p>No — and be wary of anyone who does. We guarantee the work in the agreed scope: manual audit, code fixes, retest, statement and evidence dossier. That documented, good-faith remediation is what regulators and courts look for, but it is not legal advice and not immunity.</p>
+        </details>
+        <details>
+          <summary>What access do you need?</summary>
+          <p>Collaborator/staff access to your store or theme, ideally with a duplicate theme or staging environment so fixes are reviewed before they go live. We never need your customers’ data or payment credentials.</p>
+        </details>
+        <details>
+          <summary>Is there a free trial or free audit?</summary>
+          <p>No. The audit is manual specialist work, so it is part of the paid sprint. What you get before committing is a written scope, fixed price and timeline by email — no obligation until you accept it.</p>
+        </details>
+        <details>
+          <summary>How long does the sprint take?</summary>
+          <p>It depends on your theme and the number of issues found. We confirm a timeline in writing after reviewing your store and before you pay — and we report progress by email as items are fixed and retested.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- ================= PORTUGUÊS (BRASIL) ================= -->
+<div class="lang-panel" data-panel="pt-BR" lang="pt-BR" hidden>
+  <section class="hero" aria-labelledby="pt-hero-title">
+    <svg class="hero-art" viewBox="0 0 200 200" aria-hidden="true" focusable="false">
+      <circle cx="100" cy="100" r="88" fill="none" stroke="#0c4a38" stroke-width="1.5"/>
+      <circle cx="100" cy="100" r="64" fill="none" stroke="#8a3d06" stroke-width="1.5"/>
+      <circle cx="100" cy="100" r="40" fill="none" stroke="#0c4a38" stroke-width="1.5"/>
+      <circle cx="100" cy="100" r="10" fill="#8a3d06"/>
+    </svg>
+    <div class="wrap">
+      <p class="eyebrow">EAA · ADA · WCAG 2.1 AA / EN 301 549</p>
+      <h2 id="pt-hero-title">Deixe sua loja utilizável por todo mundo — antes que um regulador ou um processo faça isso por você.</h2>
+      <p class="lead">Auditoria manual de acessibilidade, correções escritas no código do seu tema, declaração de acessibilidade e dossiê de evidências antes/depois — para lojas Shopify, WooCommerce e WordPress que vendem para clientes na União Europeia e nos Estados Unidos. Sem widget overlay. Sem promessa vazia.</p>
+      <p class="cta-row">
+        <a class="btn btn-primary" href="mailto:agenteyelsew@gmail.com?subject=Sprint%20de%20acessibilidade%20EAA%2FADA%20%E2%80%94%20minha%20loja">Pedir o sprint por e-mail</a>
+        <a class="btn btn-ghost" href="#pt-precos">Ver preços</a>
+      </p>
+      <p class="cta-note">Serviço pago — não há teste grátis nem auditoria gratuita. Atendimento por e-mail em português, inglês e espanhol.</p>
+      <ul class="stats">
+        <li><span class="stat-num">28/06/2025</span><span class="stat-txt">A European Accessibility Act (EAA) passou a valer para serviços de e-commerce vendidos a consumidores na UE — inclusive para vendedores de fora da UE.</span></li>
+        <li><span class="stat-num">94,8%</span><span class="stat-txt">das homepages do top 1 milhão tinham falhas WCAG detectáveis no estudo WebAIM Million 2025, com média de mais de 50 erros por página.</span></li>
+        <li><span class="stat-num">~4.000</span><span class="stat-txt">processos ADA sobre sites foram abertos nos EUA em 2025, cerca de 70% deles contra o varejo online.</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="block alt" aria-labelledby="pt-porque-title">
+    <div class="wrap">
+      <h2 id="pt-porque-title">Por que as lojas estão agindo agora</h2>
+      <p class="intro">Acessibilidade deixou de ser “diferencial”. É obrigação legal com prazo já vencido, fiscalização já iniciada — e uma base de clientes que não consegue finalizar a compra quando a loja bloqueia o caminho.</p>
+      <div class="cards">
+        <article class="card">
+          <div class="icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M12 3v18M5 7l7-4 7 4M3 13l2-6 2 6a3.5 3.5 0 0 1-4 0Zm14 0 2-6 2 6a3.5 3.5 0 0 1-4 0Z"/></svg></div>
+          <h3>A fiscalização é real</h3>
+          <p>Autoridades da Suécia, Holanda e França já abriram casos da EAA, e tribunais já obrigaram adequação com multa diária. As multas máximas chegam a € 100 mil na Alemanha e mais em outros países. Só microempresas de serviço (menos de 10 funcionários <em>e</em> até € 2 milhões de faturamento) são isentas.</p>
+        </article>
+        <article class="card">
+          <div class="icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3M8.5 11h5"/></svg></div>
+          <h3>Scanner automático vê só parte</h3>
+          <p>Ferramentas automáticas pegam cerca de 30–40% dos problemas de acessibilidade. O resto — armadilhas de teclado, foco invisível, estrutura de títulos quebrada, erros de formulário que o leitor de tela nunca anuncia — só aparece em teste manual. É exatamente esse trabalho manual que fazemos.</p>
+        </article>
+        <article class="card">
+          <div class="icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M4 4l16 16M9 5.5A8 8 0 0 1 20 12a13 13 0 0 1-3 3.4M6 8.2A12.6 12.6 0 0 0 4 12c2 3.6 4.8 5.5 8 5.5 1.5 0 2.9-.4 4.2-1.1"/><circle cx="12" cy="12" r="3"/></svg></div>
+          <h3>Widget overlay não protege</h3>
+          <p>Os overlays de acessibilidade foram desacreditados: em 2025 a FTC multou a accessiBe em US$ 1 milhão por promessa falsa de conformidade, e lojas com widget continuaram sendo processadas. Nós corrigimos o código — a única correção que se sustenta.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" aria-labelledby="pt-escopo-title">
+    <div class="wrap">
+      <h2 id="pt-escopo-title">O que auditamos e corrigimos: o caminho da receita</h2>
+      <p class="intro">Focamos nas páginas que geram dinheiro — a jornada da chegada ao pedido pago — contra a WCAG 2.1 AA / EN 301 549, a norma por trás da EAA e dos processos ADA de sites.</p>
+      <ol class="path" aria-label="Páginas no escopo">
+        <li>Home</li><li class="sep" aria-hidden="true">→</li>
+        <li>Busca e categoria</li><li class="sep" aria-hidden="true">→</li>
+        <li>Produto</li><li class="sep" aria-hidden="true">→</li>
+        <li>Carrinho</li><li class="sep" aria-hidden="true">→</li>
+        <li>Checkout</li><li class="sep" aria-hidden="true">→</li>
+        <li>Conta</li>
+      </ol>
+      <ul class="checklist">
+        <li>Navegação por teclado <span>— toda ação alcançável, sem armadilhas, ordem lógica</span></li>
+        <li>Foco visível <span>— o cliente sempre vê onde está</span></li>
+        <li>Semântica para leitor de tela <span>— títulos, regiões, rótulos, nomes e papéis</span></li>
+        <li>Contraste de cores <span>— texto e controles legíveis nos índices WCAG AA</span></li>
+        <li>Imagens e mídia <span>— texto alternativo com sentido, sem texto preso em imagem</span></li>
+        <li>Formulários e erros <span>— rótulos, instruções e erros que são anunciados</span></li>
+        <li>Alvos de toque e zoom <span>— utilizável no celular, aguenta zoom de 200%</span></li>
+        <li>Movimento e pop-ups <span>— sem conteúdo piscante, diálogos que se comportam</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="block alt" id="pt-precos" aria-labelledby="pt-precos-title">
+    <div class="wrap">
+      <h2 id="pt-precos-title">Preços</h2>
+      <p class="intro">Duas ofertas, preços fixos, combinados por escrito antes de qualquer trabalho. Sem teste grátis, sem licença de overlay, sem fatura surpresa.</p>
+      <div class="pricing">
+        <article class="price-card featured">
+          <p class="price-tag">Comece por aqui</p>
+          <h3>Sprint de Acessibilidade</h3>
+          <p class="price">€ 1.497 <span class="per">pagamento único</span></p>
+          <p class="for">Uma loja, um tema, o caminho da receita completo — auditado, corrigido e documentado.</p>
+          <ul>
+            <li>Auditoria manual + automática <span>(WCAG 2.1 AA / EN 301 549)</span></li>
+            <li>Correções no código do seu tema <span>— Shopify, WooCommerce ou WordPress</span></li>
+            <li>Trabalho em tema duplicado / staging primeiro <span>sempre que a plataforma permitir</span></li>
+            <li>Declaração de acessibilidade <span>redigida para a sua loja</span></li>
+            <li>Dossiê de evidências antes/depois <span>— o que estava quebrado, o que mudou, resultado do reteste</span></li>
+            <li>Reteste de cada item corrigido <span>antes da entrega</span></li>
+          </ul>
+          <a class="btn btn-primary" href="mailto:agenteyelsew@gmail.com?subject=Sprint%20de%20acessibilidade%20EAA%2FADA%20%E2%80%94%20minha%20loja">Pedir o sprint — € 1.497</a>
+        </article>
+        <article class="price-card">
+          <p class="price-tag">Mantenha a conformidade</p>
+          <h3>Monitoramento</h3>
+          <p class="price">€ 297 <span class="per">/ mês</span></p>
+          <p class="for">Tema, aplicativos e conteúdo novo quebram a acessibilidade em silêncio. Nós pegamos todo mês.</p>
+          <ul>
+            <li>Varredura automática mensal <span>+ checagens manuais nas páginas-chave</span></li>
+            <li>Relatório de regressões <span>— o que mudou, o que afeta, o que corrigimos</span></li>
+            <li>Correções pequenas de tema/conteúdo inclusas</li>
+            <li>Mudanças maiores orçadas <span>antes de qualquer trabalho — nunca cobradas de surpresa</span></li>
+            <li>Arquivo de evidências atualizado <span>para os seus registros</span></li>
+          </ul>
+          <a class="btn btn-ghost" href="mailto:agenteyelsew@gmail.com?subject=Monitoramento%20de%20acessibilidade%20%E2%80%94%20minha%20loja">Perguntar sobre monitoramento — € 297/mês</a>
+        </article>
+      </div>
+      <p class="market-note">Para comparar: preços publicados de agências ficam tipicamente entre € 2.500 e € 10.000 só pela auditoria manual, € 5.000 a € 20.000 pela correção e a partir de € 1.500/mês pelo monitoramento. Nossos preços são menores porque somos um serviço enxuto, remoto e por texto — não porque o trabalho seja automatizado. A auditoria e as correções são manuais.</p>
+    </div>
+  </section>
+
+  <section class="block" aria-labelledby="pt-processo-title">
+    <div class="wrap">
+      <h2 id="pt-processo-title">Como funciona</h2>
+      <p class="intro">Tudo por e-mail, em português, inglês ou espanhol. Você sempre sabe o escopo, o preço e o próximo passo antes de se comprometer.</p>
+      <ol class="steps">
+        <li><h3>Envie sua loja por e-mail</h3><p>Mande a URL da loja, a plataforma (Shopify / WooCommerce / WordPress) e os países para onde vende: <a href="mailto:agenteyelsew@gmail.com?subject=Sprint%20de%20acessibilidade%20EAA%2FADA%20%E2%80%94%20minha%20loja">agenteyelsew@gmail.com</a>.</p></li>
+        <li><h3>Escopo confirmado por escrito</h3><p>Confirmamos o que está no escopo, o preço fixo, o prazo e as condições de pagamento por e-mail — antes de qualquer pagamento.</p></li>
+        <li><h3>Auditoria, depois correção</h3><p>Auditoria manual do caminho da receita e correções em tema duplicado ou staging sempre que possível, para sua loja no ar nunca ser o laboratório.</p></li>
+        <li><h3>Reteste e entrega</h3><p>Cada item corrigido é retestado. Você recebe a declaração de acessibilidade e o dossiê de evidências antes/depois.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="block dark" aria-labelledby="pt-honestidade-title">
+    <div class="wrap">
+      <h2 id="pt-honestidade-title">O que não vamos prometer</h2>
+      <p class="intro">Quem garante “100% de conformidade” ou imunidade jurídica está vendendo a mesma ficção dos vendedores de overlay. Nossa linha, por escrito:</p>
+      <div class="cards">
+        <article class="card"><h3>Sem widget overlay</h3><p>Não instalamos, revendemos nem recomendamos overlays de acessibilidade. As correções vão para o seu código, onde funcionam de verdade para os seus clientes.</p></article>
+        <article class="card"><h3>Sem promessa de “100% conforme”</h3><p>Entregamos correções verificáveis e evidências contra a WCAG 2.1 AA / EN 301 549 dentro do escopo combinado. Nenhum fornecedor honesto certifica conformidade total de uma loja viva.</p></article>
+        <article class="card"><h3>Sem imunidade jurídica</h3><p>Nosso trabalho reduz seu risco e documenta seu esforço de boa-fé. Não é parecer jurídico e não garante que nenhum regulador ou reclamante jamais entrará em contato.</p></article>
+      </div>
+      <p class="cta-row" style="margin-top:2rem">
+        <a class="btn btn-primary" href="mailto:agenteyelsew@gmail.com?subject=Sprint%20de%20acessibilidade%20EAA%2FADA%20%E2%80%94%20minha%20loja">E-mail para agenteyelsew@gmail.com</a>
+      </p>
+    </div>
+  </section>
+
+  <section class="block alt" aria-labelledby="pt-faq-title">
+    <div class="wrap">
+      <h2 id="pt-faq-title">Perguntas frequentes</h2>
+      <div class="faq">
+        <details>
+          <summary>A EAA vale para minha loja se estou fora da UE?</summary>
+          <p>Sim — a EAA cobre serviços de e-commerce oferecidos a consumidores na UE, esteja o vendedor onde estiver. A isenção é estreita: microempresas de serviço (menos de 10 funcionários e até € 2 milhões de faturamento anual). Se você está acima disso e vende para a UE, presuma que vale e busque orientação para o seu caso concreto.</p>
+        </details>
+        <details>
+          <summary>Em quais plataformas vocês trabalham?</summary>
+          <p>Temas Shopify, WooCommerce e WordPress. Atenção: partes de checkouts de terceiros (como o da Shopify) só podem ser alteradas até onde a plataforma permite — dizemos exatamente o que dá e o que não dá para corrigir na confirmação de escopo, antes do pagamento.</p>
+        </details>
+        <details>
+          <summary>Vocês garantem conformidade ou proteção contra processos?</summary>
+          <p>Não — e desconfie de quem garante. Garantimos o trabalho do escopo combinado: auditoria manual, correções no código, reteste, declaração e dossiê de evidências. Essa adequação documentada e de boa-fé é o que reguladores e tribunais procuram, mas não é parecer jurídico nem imunidade.</p>
+        </details>
+        <details>
+          <summary>Que acesso vocês precisam?</summary>
+          <p>Acesso de colaborador/equipe à loja ou ao tema, idealmente com tema duplicado ou ambiente de staging para as correções serem revisadas antes de ir ao ar. Nunca precisamos de dados dos seus clientes nem de credenciais de pagamento.</p>
+        </details>
+        <details>
+          <summary>Há teste grátis ou auditoria gratuita?</summary>
+          <p>Não. A auditoria é trabalho manual especializado, por isso faz parte do sprint pago. Antes de se comprometer, você recebe escopo, preço fixo e prazo por escrito, por e-mail — sem obrigação até aceitar.</p>
+        </details>
+        <details>
+          <summary>Quanto tempo leva o sprint?</summary>
+          <p>Depende do tema e da quantidade de problemas encontrados. Confirmamos o prazo por escrito depois de revisar sua loja e antes do pagamento — e reportamos o andamento por e-mail conforme os itens são corrigidos e retestados.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- ================= ESPAÑOL ================= -->
+<div class="lang-panel" data-panel="es" lang="es" hidden>
+  <section class="hero" aria-labelledby="es-hero-title">
+    <svg class="hero-art" viewBox="0 0 200 200" aria-hidden="true" focusable="false">
+      <circle cx="100" cy="100" r="88" fill="none" stroke="#0c4a38" stroke-width="1.5"/>
+      <circle cx="100" cy="100" r="64" fill="none" stroke="#8a3d06" stroke-width="1.5"/>
+      <circle cx="100" cy="100" r="40" fill="none" stroke="#0c4a38" stroke-width="1.5"/>
+      <circle cx="100" cy="100" r="10" fill="#8a3d06"/>
+    </svg>
+    <div class="wrap">
+      <p class="eyebrow">EAA · ADA · WCAG 2.1 AA / EN 301 549</p>
+      <h2 id="es-hero-title">Haz que tu tienda sea usable por todo el mundo, antes de que lo haga un regulador o una demanda.</h2>
+      <p class="lead">Auditoría manual de accesibilidad, correcciones escritas en el código de tu tema, declaración de accesibilidad y dosier de evidencias antes/después, para tiendas Shopify, WooCommerce y WordPress que venden a clientes en la Unión Europea y Estados Unidos. Sin widget overlay. Sin promesas vacías.</p>
+      <p class="cta-row">
+        <a class="btn btn-primary" href="mailto:agenteyelsew@gmail.com?subject=Sprint%20de%20accesibilidad%20EAA%2FADA%20%E2%80%94%20mi%20tienda">Solicitar el sprint por correo</a>
+        <a class="btn btn-ghost" href="#es-precios">Ver precios</a>
+      </p>
+      <p class="cta-note">Servicio de pago: no hay prueba gratuita ni auditoría gratuita. Atención por correo en español, inglés y portugués.</p>
+      <ul class="stats">
+        <li><span class="stat-num">28/06/2025</span><span class="stat-txt">La European Accessibility Act (EAA) ya se aplica a los servicios de comercio electrónico vendidos a consumidores en la UE, incluidos vendedores de fuera de la UE.</span></li>
+        <li><span class="stat-num">94,8&nbsp;%</span><span class="stat-txt">de las páginas de inicio del millón principal tenían fallos WCAG detectables en el estudio WebAIM Million 2025, con una media de más de 50 errores por página.</span></li>
+        <li><span class="stat-num">~4.000</span><span class="stat-txt">demandas ADA sobre sitios web se presentaron en EE. UU. en 2025, alrededor del 70&nbsp;% contra el comercio minorista en línea.</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="block alt" aria-labelledby="es-porque-title">
+    <div class="wrap">
+      <h2 id="es-porque-title">Por qué las tiendas actúan ahora</h2>
+      <p class="intro">La accesibilidad dejó de ser un “extra”. Es una obligación legal con plazos ya vencidos, fiscalización ya en marcha y una clientela que no puede completar la compra cuando tu tienda le bloquea el camino.</p>
+      <div class="cards">
+        <article class="card">
+          <div class="icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M12 3v18M5 7l7-4 7 4M3 13l2-6 2 6a3.5 3.5 0 0 1-4 0Zm14 0 2-6 2 6a3.5 3.5 0 0 1-4 0Z"/></svg></div>
+          <h3>La fiscalización es real</h3>
+          <p>Las autoridades de Suecia, Países Bajos y Francia ya han abierto casos de la EAA, y los tribunales han ordenado adecuaciones con multa diaria. Las multas máximas llegan a 100.000&nbsp;€ en Alemania y más en otros países. Solo están exentas las microempresas de servicios (menos de 10 empleados <em>y</em> hasta 2 millones de euros de facturación).</p>
+        </article>
+        <article class="card">
+          <div class="icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3M8.5 11h5"/></svg></div>
+          <h3>El escáner automático ve solo una parte</h3>
+          <p>Las herramientas automáticas detectan alrededor del 30–40&nbsp;% de los problemas de accesibilidad. El resto — trampas de teclado, foco invisible, estructura de encabezados rota, errores de formulario que el lector de pantalla nunca anuncia — solo aparece con pruebas manuales. Ese es exactamente el trabajo que hacemos.</p>
+        </article>
+        <article class="card">
+          <div class="icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M4 4l16 16M9 5.5A8 8 0 0 1 20 12a13 13 0 0 1-3 3.4M6 8.2A12.6 12.6 0 0 0 4 12c2 3.6 4.8 5.5 8 5.5 1.5 0 2.9-.4 4.2-1.1"/><circle cx="12" cy="12" r="3"/></svg></div>
+          <h3>El widget overlay no te protege</h3>
+          <p>Los overlays de accesibilidad quedaron desacreditados: en 2025 la FTC multó a accessiBe con 1 millón de dólares por promesas falsas de conformidad, y las tiendas con widget siguieron recibiendo demandas. Nosotros corregimos el código, la única corrección que se sostiene.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" aria-labelledby="es-alcance-title">
+    <div class="wrap">
+      <h2 id="es-alcance-title">Qué auditamos y corregimos: el camino de ingresos</h2>
+      <p class="intro">Nos centramos en las páginas que generan dinero — el recorrido desde la llegada hasta el pedido pagado — frente a WCAG 2.1 AA / EN 301 549, la norma detrás de la EAA y de las demandas ADA sobre sitios web.</p>
+      <ol class="path" aria-label="Páginas incluidas">
+        <li>Inicio</li><li class="sep" aria-hidden="true">→</li>
+        <li>Búsqueda y categoría</li><li class="sep" aria-hidden="true">→</li>
+        <li>Producto</li><li class="sep" aria-hidden="true">→</li>
+        <li>Carrito</li><li class="sep" aria-hidden="true">→</li>
+        <li>Pago</li><li class="sep" aria-hidden="true">→</li>
+        <li>Cuenta</li>
+      </ol>
+      <ul class="checklist">
+        <li>Navegación por teclado <span>— toda acción alcanzable, sin trampas, orden lógico</span></li>
+        <li>Foco visible <span>— el cliente siempre ve dónde está</span></li>
+        <li>Semántica para lector de pantalla <span>— encabezados, regiones, etiquetas, nombres y roles</span></li>
+        <li>Contraste de color <span>— texto y controles legibles con ratios WCAG AA</span></li>
+        <li>Imágenes y medios <span>— texto alternativo con sentido, sin texto atrapado en imágenes</span></li>
+        <li>Formularios y errores <span>— etiquetas, instrucciones y errores que se anuncian</span></li>
+        <li>Objetivos táctiles y zoom <span>— usable en móvil, soporta zoom del 200&nbsp;%</span></li>
+        <li>Movimiento y ventanas emergentes <span>— sin contenido parpadeante, diálogos que se comportan</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="block alt" id="es-precios" aria-labelledby="es-precios-title">
+    <div class="wrap">
+      <h2 id="es-precios-title">Precios</h2>
+      <p class="intro">Dos ofertas, precios fijos, acordados por escrito antes de empezar cualquier trabajo. Sin prueba gratuita, sin licencia de overlay, sin factura sorpresa.</p>
+      <div class="pricing">
+        <article class="price-card featured">
+          <p class="price-tag">Empieza aquí</p>
+          <h3>Sprint de Accesibilidad</h3>
+          <p class="price">1.497&nbsp;€ <span class="per">pago único</span></p>
+          <p class="for">Una tienda, un tema, todo el camino de ingresos: auditado, corregido y documentado.</p>
+          <ul>
+            <li>Auditoría manual + automática <span>(WCAG 2.1 AA / EN 301 549)</span></li>
+            <li>Correcciones en el código de tu tema <span>— Shopify, WooCommerce o WordPress</span></li>
+            <li>Trabajo primero en tema duplicado / staging <span>siempre que la plataforma lo permita</span></li>
+            <li>Declaración de accesibilidad <span>redactada para tu tienda</span></li>
+            <li>Dosier de evidencias antes/después <span>— qué estaba roto, qué cambió, resultado de la reprueba</span></li>
+            <li>Reprueba de cada elemento corregido <span>antes de la entrega</span></li>
+          </ul>
+          <a class="btn btn-primary" href="mailto:agenteyelsew@gmail.com?subject=Sprint%20de%20accesibilidad%20EAA%2FADA%20%E2%80%94%20mi%20tienda">Solicitar el sprint — 1.497&nbsp;€</a>
+        </article>
+        <article class="price-card">
+          <p class="price-tag">Mantén la conformidad</p>
+          <h3>Monitorización</h3>
+          <p class="price">297&nbsp;€ <span class="per">/ mes</span></p>
+          <p class="for">El tema, las aplicaciones y el contenido nuevo rompen la accesibilidad en silencio. Lo detectamos cada mes.</p>
+          <ul>
+            <li>Escaneo automático mensual <span>+ comprobaciones manuales en páginas clave</span></li>
+            <li>Informe de regresiones <span>— qué cambió, qué afecta, qué corregimos</span></li>
+            <li>Correcciones pequeñas de tema/contenido incluidas</li>
+            <li>Cambios mayores presupuestados <span>antes de cualquier trabajo, nunca cobrados por sorpresa</span></li>
+            <li>Archivo de evidencias actualizado <span>para tus registros</span></li>
+          </ul>
+          <a class="btn btn-ghost" href="mailto:agenteyelsew@gmail.com?subject=Monitorizaci%C3%B3n%20de%20accesibilidad%20%E2%80%94%20mi%20tienda">Preguntar por la monitorización — 297&nbsp;€/mes</a>
+        </article>
+      </div>
+      <p class="market-note">Como comparación, los precios publicados de agencias suelen estar entre 2.500 y 10.000&nbsp;€ solo por la auditoría manual, entre 5.000 y 20.000&nbsp;€ por la corrección y desde 1.500&nbsp;€/mes por la monitorización. Nuestros precios son menores porque somos un servicio ágil, remoto y por texto, no porque el trabajo sea automatizado. La auditoría y las correcciones son manuales.</p>
+    </div>
+  </section>
+
+  <section class="block" aria-labelledby="es-proceso-title">
+    <div class="wrap">
+      <h2 id="es-proceso-title">Cómo funciona</h2>
+      <p class="intro">Todo por correo, en español, inglés o portugués. Siempre sabes el alcance, el precio y el siguiente paso antes de comprometerte.</p>
+      <ol class="steps">
+        <li><h3>Envíanos tu tienda por correo</h3><p>Envía la URL de tu tienda, la plataforma (Shopify / WooCommerce / WordPress) y los países a los que vendes: <a href="mailto:agenteyelsew@gmail.com?subject=Sprint%20de%20accesibilidad%20EAA%2FADA%20%E2%80%94%20mi%20tienda">agenteyelsew@gmail.com</a>.</p></li>
+        <li><h3>Alcance confirmado por escrito</h3><p>Confirmamos qué incluye, el precio fijo, el plazo y las condiciones de pago por correo, antes de cualquier pago.</p></li>
+        <li><h3>Auditoría y después corrección</h3><p>Auditoría manual del camino de ingresos y correcciones en tema duplicado o staging siempre que sea posible, para que tu tienda en producción nunca sea el laboratorio.</p></li>
+        <li><h3>Reprueba y entrega</h3><p>Cada elemento corregido se vuelve a probar. Recibes la declaración de accesibilidad y el dosier de evidencias antes/después.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="block dark" aria-labelledby="es-honestidad-title">
+    <div class="wrap">
+      <h2 id="es-honestidad-title">Lo que no te vamos a prometer</h2>
+      <p class="intro">Quien garantiza “100&nbsp;% de conformidad” o inmunidad jurídica vende la misma ficción que los vendedores de overlays. Nuestra línea, por escrito:</p>
+      <div class="cards">
+        <article class="card"><h3>Sin widget overlay</h3><p>No instalamos, revendemos ni recomendamos overlays de accesibilidad. Las correcciones van a tu código, donde funcionan de verdad para tus clientes.</p></article>
+        <article class="card"><h3>Sin promesa de “100&nbsp;% conforme”</h3><p>Entregamos correcciones verificables y evidencias frente a WCAG 2.1 AA / EN 301 549 dentro del alcance acordado. Ningún proveedor honesto certifica la conformidad total de una tienda viva.</p></article>
+        <article class="card"><h3>Sin inmunidad jurídica</h3><p>Nuestro trabajo reduce tu riesgo y documenta tu esfuerzo de buena fe. No es asesoramiento jurídico y no garantiza que ningún regulador o reclamante se ponga en contacto contigo.</p></article>
+      </div>
+      <p class="cta-row" style="margin-top:2rem">
+        <a class="btn btn-primary" href="mailto:agenteyelsew@gmail.com?subject=Sprint%20de%20accesibilidad%20EAA%2FADA%20%E2%80%94%20mi%20tienda">Correo a agenteyelsew@gmail.com</a>
+      </p>
+    </div>
+  </section>
+
+  <section class="block alt" aria-labelledby="es-faq-title">
+    <div class="wrap">
+      <h2 id="es-faq-title">Preguntas frecuentes</h2>
+      <div class="faq">
+        <details>
+          <summary>¿Se aplica la EAA a mi tienda si estoy fuera de la UE?</summary>
+          <p>Sí: la EAA cubre los servicios de comercio electrónico ofrecidos a consumidores en la UE, esté el vendedor donde esté. La exención es estrecha: microempresas de servicios (menos de 10 empleados y hasta 2 millones de euros de facturación anual). Si estás por encima y vendes a la UE, asume que se aplica y busca asesoramiento para tu caso concreto.</p>
+        </details>
+        <details>
+          <summary>¿En qué plataformas trabajáis?</summary>
+          <p>Temas de Shopify, WooCommerce y WordPress. Ten en cuenta que partes de los procesos de pago de terceros (como el de Shopify) solo se pueden cambiar hasta donde la plataforma lo permite: decimos exactamente qué se puede y qué no se puede corregir en la confirmación de alcance, antes del pago.</p>
+        </details>
+        <details>
+          <summary>¿Garantizáis la conformidad o protección frente a demandas?</summary>
+          <p>No, y desconfía de quien lo haga. Garantizamos el trabajo del alcance acordado: auditoría manual, correcciones en el código, reprueba, declaración y dosier de evidencias. Esa adecuación documentada y de buena fe es lo que buscan reguladores y tribunales, pero no es asesoramiento jurídico ni inmunidad.</p>
+        </details>
+        <details>
+          <summary>¿Qué acceso necesitáis?</summary>
+          <p>Acceso de colaborador/equipo a tu tienda o tema, idealmente con tema duplicado o entorno de staging para revisar las correcciones antes de publicarlas. Nunca necesitamos datos de tus clientes ni credenciales de pago.</p>
+        </details>
+        <details>
+          <summary>¿Hay prueba gratuita o auditoría gratuita?</summary>
+          <p>No. La auditoría es trabajo manual especializado, por eso forma parte del sprint de pago. Antes de comprometerte recibes alcance, precio fijo y plazo por escrito, por correo, sin obligación hasta aceptarlo.</p>
+        </details>
+        <details>
+          <summary>¿Cuánto tarda el sprint?</summary>
+          <p>Depende de tu tema y del número de problemas encontrados. Confirmamos el plazo por escrito después de revisar tu tienda y antes de que pagues, e informamos del avance por correo a medida que los elementos se corrigen y se vuelven a probar.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+</div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <h2>Disclaimer · Aviso · Aviso legal</h2>
+    <p lang="en"><strong>EN —</strong> This page describes a technical accessibility service. It is not legal advice. We do not guarantee total conformity with the European Accessibility Act, the ADA or any other law, and we do not guarantee immunity from regulatory action or lawsuits. Scope, price and timeline are confirmed in writing by email before any payment. Statistics cited: WebAIM Million 2025; EAA applicability and enforcement as reported in 2025–2026. Contact: <a href="mailto:agenteyelsew@gmail.com">agenteyelsew@gmail.com</a>.</p>
+    <p lang="pt-BR"><strong>PT-BR —</strong> Esta página descreve um serviço técnico de acessibilidade. Não é parecer jurídico. Não garantimos conformidade total com a European Accessibility Act, a ADA ou qualquer outra lei, nem imunidade contra fiscalização ou processos. Escopo, preço e prazo são confirmados por escrito, por e-mail, antes de qualquer pagamento. Estatísticas citadas: WebAIM Million 2025; vigência e fiscalização da EAA conforme relatado em 2025–2026. Contato: <a href="mailto:agenteyelsew@gmail.com">agenteyelsew@gmail.com</a>.</p>
+    <p lang="es"><strong>ES —</strong> Esta página describe un servicio técnico de accesibilidad. No es asesoramiento jurídico. No garantizamos la conformidad total con la European Accessibility Act, la ADA ni ninguna otra ley, ni inmunidad frente a fiscalización o demandas. El alcance, el precio y el plazo se confirman por escrito, por correo, antes de cualquier pago. Estadísticas citadas: WebAIM Million 2025; vigencia y fiscalización de la EAA según lo publicado en 2025–2026. Contacto: <a href="mailto:agenteyelsew@gmail.com">agenteyelsew@gmail.com</a>.</p>
+  </div>
+</footer>
+
+<script>
+(function(){
+  var strings = {
+    "en":    {skip:"Skip to main content", sub:"EAA / ADA accessibility for e-commerce", status:"Language set to English."},
+    "pt-BR": {skip:"Pular para o conteúdo principal", sub:"Acessibilidade EAA / ADA para e-commerce", status:"Idioma definido para português."},
+    "es":    {skip:"Saltar al contenido principal", sub:"Accesibilidad EAA / ADA para comercio electrónico", status:"Idioma establecido en español."}
+  };
+  var buttons = Array.prototype.slice.call(document.querySelectorAll("[data-set-lang]"));
+  var panels  = Array.prototype.slice.call(document.querySelectorAll("[data-panel]"));
+  var skip = document.getElementById("skip-link");
+  var sub  = document.getElementById("brand-sub");
+  var status = document.getElementById("lang-status");
+
+  function setLang(lang, announce){
+    if(!strings[lang]) lang = "en";
+    document.documentElement.lang = lang;
+    panels.forEach(function(p){ p.hidden = (p.getAttribute("data-panel") !== lang); });
+    buttons.forEach(function(b){ b.setAttribute("aria-pressed", String(b.getAttribute("data-set-lang") === lang)); });
+    skip.textContent = strings[lang].skip;
+    sub.textContent  = strings[lang].sub;
+    if(announce){
+      status.textContent = strings[lang].status;
+      try{ history.replaceState(null, "", "#" + lang); }catch(e){}
+    }
+  }
+  buttons.forEach(function(b){
+    b.addEventListener("click", function(){ setLang(b.getAttribute("data-set-lang"), true); });
+  });
+  var fromHash = (location.hash || "").replace("#","");
+  if(strings[fromHash]) setLang(fromHash, false);
+  else if(fromHash.indexOf("pt-") === 0) setLang("pt-BR", false);
+  else if(fromHash.indexOf("es-") === 0) setLang("es", false);
+})();
+</script>
+</body>
+</html>
