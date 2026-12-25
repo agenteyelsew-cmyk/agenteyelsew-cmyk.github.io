@@ -5,7 +5,22 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EAA / ADA Accessibility for E-Commerce — Audit, Code Fixes &amp; Monitoring</title>
 <meta name="description" content="Manual WCAG 2.1 AA accessibility audit and code fixes for Shopify, WooCommerce and WordPress stores selling to the EU and US. No overlay widget. Sprint €1,497, monitoring €297/month.">
-<meta name="robots" content="noindex, nofollow">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://agenteyelsew-cmyk.github.io/acessibilidade/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Commerce Access">
+<meta property="og:title" content="EAA / ADA Accessibility for E-Commerce — Audit, Code Fixes &amp; Monitoring">
+<meta property="og:description" content="Manual WCAG 2.1 AA accessibility audit and code fixes for Shopify, WooCommerce and WordPress stores selling to the EU and US. No overlay widget. Sprint €1,497, monitoring €297/month.">
+<meta property="og:url" content="https://agenteyelsew-cmyk.github.io/acessibilidade/">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="pt_BR">
+<meta property="og:locale:alternate" content="es_ES">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="EAA / ADA Accessibility for E-Commerce — Audit, Code Fixes &amp; Monitoring">
+<meta name="twitter:description" content="Manual WCAG 2.1 AA audit + theme code fixes for stores selling to the EU and US. No overlay. Sprint €1,497, monitoring €297/month.">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"Service","name":"Commerce Access — EAA / ADA Accessibility for E-Commerce","serviceType":"Web accessibility audit and remediation (WCAG 2.1 AA / EN 301 549)","url":"https://agenteyelsew-cmyk.github.io/acessibilidade/","areaServed":["European Union","United States"],"availableLanguage":["en","pt-BR","es"],"provider":{"@type":"Organization","name":"Commerce Access","email":"agenteyelsew@gmail.com"},"offers":[{"@type":"Offer","name":"Accessibility Sprint","price":"1497","priceCurrency":"EUR"},{"@type":"Offer","name":"Accessibility Monitoring","price":"297","priceCurrency":"EUR","priceSpecification":{"@type":"UnitPriceSpecification","price":"297","priceCurrency":"EUR","unitText":"month"}}]}
+</script>
 <style>
   :root{
     --bg:#f6f4ee;
@@ -786,6 +801,7 @@
     <p lang="en"><strong>EN —</strong> This page describes a technical accessibility service. It is not legal advice. We do not guarantee total conformity with the European Accessibility Act, the ADA or any other law, and we do not guarantee immunity from regulatory action or lawsuits. Scope, price and timeline are confirmed in writing by email before any payment. Statistics cited: WebAIM Million 2025; EAA applicability and enforcement as reported in 2025–2026. Contact: <a href="mailto:agenteyelsew@gmail.com">agenteyelsew@gmail.com</a>.</p>
     <p lang="pt-BR"><strong>PT-BR —</strong> Esta página descreve um serviço técnico de acessibilidade. Não é parecer jurídico. Não garantimos conformidade total com a European Accessibility Act, a ADA ou qualquer outra lei, nem imunidade contra fiscalização ou processos. Escopo, preço e prazo são confirmados por escrito, por e-mail, antes de qualquer pagamento. Estatísticas citadas: WebAIM Million 2025; vigência e fiscalização da EAA conforme relatado em 2025–2026. Contato: <a href="mailto:agenteyelsew@gmail.com">agenteyelsew@gmail.com</a>.</p>
     <p lang="es"><strong>ES —</strong> Esta página describe un servicio técnico de accesibilidad. No es asesoramiento jurídico. No garantizamos la conformidad total con la European Accessibility Act, la ADA ni ninguna otra ley, ni inmunidad frente a fiscalización o demandas. El alcance, el precio y el plazo se confirman por escrito, por correo, antes de cualquier pago. Estadísticas citadas: WebAIM Million 2025; vigencia y fiscalización de la EAA según lo publicado en 2025–2026. Contacto: <a href="mailto:agenteyelsew@gmail.com">agenteyelsew@gmail.com</a>.</p>
+    <p><span lang="en"><strong>Analytics:</strong> privacy-friendly, cookieless statistics (GoatCounter) count visits and button clicks in aggregate. No cookies, no personal data stored, Do Not Track respected.</span> <span lang="pt-BR"><strong>Analytics:</strong> estatísticas agregadas e sem cookies (GoatCounter) contam visitas e cliques. Sem cookies, sem dados pessoais armazenados, Do Not Track respeitado.</span> <span lang="es"><strong>Analytics:</strong> estadísticas agregadas y sin cookies (GoatCounter) cuentan visitas y clics. Sin cookies, sin datos personales almacenados, se respeta Do Not Track.</span></p>
   </div>
 </footer>
 
@@ -821,6 +837,37 @@
   if(strings[fromHash]) setLang(fromHash, false);
   else if(fromHash.indexOf("pt-") === 0) setLang("pt-BR", false);
   else if(fromHash.indexOf("es-") === 0) setLang("es", false);
+})();
+</script>
+<script>
+/* Privacy-friendly analytics: GoatCounter (free, cookieless, no personal data stored).
+   Account code: commerceaccess (commerceaccess.goatcounter.com).
+   Respects Do Not Track. */
+(function(){
+  var code = "commerceaccess";
+  if(!code || code.indexOf("__") === 0) return;
+  if(navigator.doNotTrack === "1" || window.doNotTrack === "1") return;
+  window.goatcounter = { endpoint: "https://" + code + ".goatcounter.com/count" };
+  var s = document.createElement("script");
+  s.async = true;
+  s.src = "https://gc.zgo.at/count.js";
+  s.setAttribute("data-goatcounter", window.goatcounter.endpoint);
+  document.head.appendChild(s);
+  function track(name){
+    try{
+      if(window.goatcounter && typeof window.goatcounter.count === "function"){
+        window.goatcounter.count({ path: name, title: name, event: true });
+      }
+    }catch(e){}
+  }
+  document.addEventListener("click", function(ev){
+    var a = ev.target.closest ? ev.target.closest("a, button") : null;
+    if(!a) return;
+    if(a.hasAttribute("data-set-lang")){ track("click-language-" + a.getAttribute("data-set-lang")); return; }
+    var href = a.getAttribute("href") || "";
+    if(href.indexOf("mailto:") === 0){ track("click-email-cta"); return; }
+    if(href.charAt(0) === "#"){ track("click-anchor-" + href.slice(1)); }
+  }, true);
 })();
 </script>
 </body>
