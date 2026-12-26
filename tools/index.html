@@ -5,7 +5,7 @@
 <script data-goatcounter="https://commerceaccess.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 <!-- AdSense slot reserved: insert publisher code after approval -->
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"SnapTools — Free Online Tools","applicationCategory":"UtilitiesApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0"}}</script>
-</head><body data-tool="hub"><header><a class="logo" href="#">Snap<span>Tools</span></a><select id="lang" aria-label="Language"><option value="pt">PT</option><option value="en">EN</option><option value="es">ES</option><option value="fr">FR</option><option value="de">DE</option><option value="it">IT</option><option value="hi">HI</option><option value="id">ID</option></select></header>
+</head><body><header><a class="logo" href="#">Snap<span>Tools</span></a><select id="lang" aria-label="Language"><option value="pt">PT</option><option value="en">EN</option><option value="es">ES</option><option value="fr">FR</option><option value="de">DE</option><option value="it">IT</option><option value="hi">HI</option><option value="id">ID</option></select></header>
 <main><h1 id="h1"></h1><p class="sub" id="sub"></p><div id="app"></div>
 <div class="ad">Ad</div><h2 id="more"></h2><div class="grid"><a class="card" href="#compress"><span class="e">🗜️</span><span data-tool="compress"></span></a><a class="card" href="#resize"><span class="e">📐</span><span data-tool="resize"></span></a><a class="card" href="#convert"><span class="e">🔄</span><span data-tool="convert"></span></a><a class="card" href="#qr"><span class="e">▦</span><span data-tool="qr"></span></a><a class="card" href="#password"><span class="e">🔐</span><span data-tool="password"></span></a><a class="card" href="#words"><span class="e">✍️</span><span data-tool="words"></span></a><a class="card" href="/linkzap/"><span class="e">💬</span>LinkZap WhatsApp</a></div></main>
 <footer>SnapTools · <span id="priv"></span> · <a href="/linkzap/">LinkZap</a></footer>
@@ -25,7 +25,7 @@ const t=L[lang],$=s=>document.querySelector(s);let tool='hub';
 document.documentElement.lang=lang;$('#lang').value=lang;
 $('#lang').onchange=e=>{localStorage.setItem('snaplang',e.target.value);location.href='?lang='+e.target.value+location.hash};
 function render(){tool=(location.hash||'').replace('#','')||'hub';if(tool!=='hub'&&!TITLES[tool])tool='hub';
-document.querySelectorAll('[data-tool]').forEach(e=>e.textContent=TITLES[e.dataset.tool][lang]);
+document.querySelectorAll('span[data-tool]').forEach(e=>e.textContent=TITLES[e.dataset.tool][lang]);
 $('#more').textContent=t.more;$('#priv').textContent=t.priv;
 if(tool==='hub'){$('#h1').textContent=t.hub;$('#sub').textContent=t.hubsub;document.title='SnapTools — Free Online Tools';}
 else{$('#h1').textContent=TITLES[tool][lang];$('#sub').textContent=DESCS[tool][lang];document.title=TITLES[tool][lang]+' — SnapTools';}
