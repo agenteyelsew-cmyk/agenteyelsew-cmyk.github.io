@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LinkZap — Gerador de Link de WhatsApp e QR Code Grátis</title>
+<meta name="description" content="Crie grátis seu link de WhatsApp com mensagem pronta e QR Code em 10 segundos. Sem cadastro. Para Instagram, TikTok, Google e seu balcão.">
+<link rel="canonical" href="https://agenteyelsew-cmyk.github.io/linkzap/">
+<link rel="alternate" hreflang="pt" href="https://agenteyelsew-cmyk.github.io/linkzap/?lang=pt">
+<link rel="alternate" hreflang="en" href="https://agenteyelsew-cmyk.github.io/linkzap/?lang=en">
+<link rel="alternate" hreflang="es" href="https://agenteyelsew-cmyk.github.io/linkzap/?lang=es">
+<link rel="alternate" hreflang="fr" href="https://agenteyelsew-cmyk.github.io/linkzap/?lang=fr">
+<link rel="alternate" hreflang="de" href="https://agenteyelsew-cmyk.github.io/linkzap/?lang=de">
+<link rel="alternate" hreflang="it" href="https://agenteyelsew-cmyk.github.io/linkzap/?lang=it">
+<link rel="alternate" hreflang="hi" href="https://agenteyelsew-cmyk.github.io/linkzap/?lang=hi">
+<link rel="alternate" hreflang="id" href="https://agenteyelsew-cmyk.github.io/linkzap/?lang=id">
+<link rel="alternate" hreflang="x-default" href="https://agenteyelsew-cmyk.github.io/linkzap/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="LinkZap — WhatsApp Link & QR Code Generator">
+<meta property="og:description" content="Create your free WhatsApp link with a ready message and QR code in 10 seconds. No sign-up.">
+<meta property="og:url" content="https://agenteyelsew-cmyk.github.io/linkzap/">
+<meta name="theme-color" content="#128C7E">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication","name":"LinkZap","url":"https://agenteyelsew-cmyk.github.io/linkzap/","applicationCategory":"BusinessApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"inLanguage":["pt","en","es","fr","de","it","hi","id"]}
+</script>
+<style>
+*{box-sizing:border-box;margin:0}body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#0b141a;color:#e9edef;min-height:100dvh}
+.wrap{max-width:520px;margin:0 auto;padding:20px 16px 40px}
+header{display:flex;align-items:center;gap:10px;padding:8px 0 4px}.logo{width:42px;height:42px;border-radius:12px;background:#25D366;display:grid;place-items:center;font-size:24px}
+h1{font-size:26px}.tag{color:#8696a0;font-size:15px;margin:6px 0 18px;line-height:1.45}
+.card{background:#111b21;border:1px solid #222d34;border-radius:18px;padding:18px;margin-bottom:14px}
+label{display:block;font-size:13px;color:#8696a0;margin:14px 0 6px}label:first-child{margin-top:0}
+.row{display:flex;gap:8px}select,input,textarea{width:100%;background:#202c33;color:#e9edef;border:1px solid #2a3942;border-radius:12px;padding:14px;font-size:16px}
+select{flex:0 0 42%}textarea{min-height:84px;resize:vertical}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.chip{background:#202c33;border:1px solid #2a3942;color:#e9edef;border-radius:999px;padding:9px 13px;font-size:14px;cursor:pointer}
+.chip.on{background:#128C7E;border-color:#128C7E;font-weight:600}
+.btn{display:block;width:100%;border:0;border-radius:14px;padding:16px;font-size:17px;font-weight:700;cursor:pointer;margin-top:12px}
+.go{background:#25D366;color:#052e16}.sec{background:#202c33;color:#e9edef;border:1px solid #2a3942}
+#result{display:none;text-align:center}#qr{background:#fff;border-radius:16px;padding:16px;display:inline-block;margin:8px 0}
+#qr canvas,#qr img{display:block}.link{word-break:break-all;background:#202c33;border-radius:12px;padding:12px;font-size:14px;color:#53bdeb}
+.check{display:flex;gap:9px;align-items:center;font-size:14px;color:#aebac1;margin-top:14px}.check input{width:20px;height:20px;accent-color:#25D366}
+.err{color:#f15c6d;font-size:14px;margin-top:10px;min-height:18px}
+.lang{margin-left:auto;width:auto;padding:9px;font-size:14px}
+.faq h2{font-size:19px;margin-bottom:10px}.faq p{color:#aebac1;font-size:15px;line-height:1.55;margin-bottom:12px}.faq b{color:#e9edef}
+footer{text-align:center;color:#667781;font-size:13px;margin-top:22px;line-height:1.6}
+.adslot{border:1px dashed #2a3942;border-radius:14px;padding:18px;text-align:center;color:#667781;font-size:13px;margin-bottom:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><div class="logo" aria-hidden="true">⚡</div><h1>LinkZap</h1>
+<select class="lang" id="lang" aria-label="Language">
+<option value="pt">🇧🇷 Português</option><option value="en">🇺🇸 English</option><option value="es">🇪🇸 Español</option>
+<option value="fr">🇫🇷 Français</option><option value="de">🇩🇪 Deutsch</option><option value="it">🇮🇹 Italiano</option>
+<option value="hi">🇮🇳 हिन्दी</option><option value="id">🇮🇩 Indonesia</option></select></header>
+<p class="tag" id="tag"></p>
+
+<main class="card">
+<label id="l-country" for="country"></label>
+<div class="row"><select id="country"></select>
+<input id="phone" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="11 98765-4321"></div>
+<label id="l-msg" for="msg"></label>
+<div class="chips" id="chips"></div>
+<textarea id="msg" maxlength="500"></textarea>
+<label class="check"><input type="checkbox" id="credit" checked><span id="l-credit"></span></label>
+<button class="btn go" id="generate"></button>
+<p class="err" id="err" role="alert"></p>
+</main>
+
+<section class="card" id="result" aria-live="polite">
+<div id="qr"></div>
+<p class="link" id="outlink"></p>
+<button class="btn go" id="copy"></button>
+<button class="btn sec" id="share"></button>
+<button class="btn sec" id="download"></button>
+<button class="btn sec" id="test"></button>
+</section>
+
+<!-- AdSense slot: insert publisher code after approval -->
+<div class="adslot" id="adslot" hidden></div>
+
+<section class="card faq" id="faq"></section>
+<footer id="foot"></footer>
+</div>
+
+<script src="qrcode.min.js"></script>
+<script>
+const COUNTRIES=[["BR",55,"🇧🇷 +55"],["US",1,"🇺🇸 +1"],["MX",52,"🇲🇽 +52"],["AR",54,"🇦🇷 +54"],["CO",57,"🇨🇴 +57"],["PE",51,"🇵🇪 +51"],["CL",56,"🇨🇱 +56"],["ES",34,"🇪🇸 +34"],["PT",351,"🇵🇹 +351"],["FR",33,"🇫🇷 +33"],["DE",49,"🇩🇪 +49"],["IT",39,"🇮🇹 +39"],["GB",44,"🇬🇧 +44"],["IN",91,"🇮🇳 +91"],["ID",62,"🇮🇩 +62"],["NG",234,"🇳🇬 +234"],["ZA",27,"🇿🇦 +27"],["TR",90,"🇹🇷 +90"],["EG",20,"🇪🇬 +20"],["PH",63,"🇵🇭 +63"],["PK",92,"🇵🇰 +92"],["BD",880,"🇧🇩 +880"],["JP",81,"🇯🇵 +81"],["AU",61,"🇦🇺 +61"],["CA",1,"🇨🇦 +1"]];
+const T={
+pt:{tag:"Crie seu link de WhatsApp com mensagem pronta e QR Code em 10 segundos. Grátis, sem cadastro — para bio do Instagram, TikTok, Google e seu balcão.",country:"País e número de WhatsApp",msg:"Mensagem que o cliente envia ao clicar",credit:'Mostrar "criado grátis no LinkZap" ao compartilhar',gen:"⚡ Gerar meu link grátis",copy:"📋 Copiar link",copied:"✅ Link copiado!",share:"📲 Compartilhar",dl:"⬇️ Baixar QR Code (PNG)",test:"💬 Testar no WhatsApp",err:"Digite um número válido com DDD.",shareT:"Meu link de WhatsApp",creditTxt:"\n\n— criado grátis no LinkZap",chips:["💰 Orçamento","📅 Agendamento","🛒 Pedido","📖 Catálogo","📍 Localização","🆘 Suporte"],msgs:["Olá! Vim pelo link e quero um orçamento.","Olá! Quero agendar um horário.","Olá! Quero fazer um pedido.","Olá! Pode me enviar o catálogo?","Olá! Qual é o endereço de vocês?","Olá! Preciso de ajuda."],faq:"<h2>Perguntas frequentes</h2><p><b>É grátis?</b> Sim, 100% grátis e sem cadastro.</p><p><b>Como funciona?</b> Quem clica no link abre uma conversa no seu WhatsApp com a mensagem já escrita, sem precisar salvar seu contato.</p><p><b>Onde uso?</b> Bio do Instagram e TikTok, Google Meu Negócio, panfleto, vitrine e balcão com o QR Code impresso.</p>",foot:"LinkZap — ferramenta gratuita. Não é afiliado ao WhatsApp ou à Meta."},
+en:{tag:"Create your WhatsApp link with a ready message and QR code in 10 seconds. Free, no sign-up — for your Instagram bio, TikTok, Google and counter.",country:"Country and WhatsApp number",msg:"Message customers send when they tap",credit:'Show "created free with LinkZap" when sharing',gen:"⚡ Generate my free link",copy:"📋 Copy link",copied:"✅ Link copied!",share:"📲 Share",dl:"⬇️ Download QR code (PNG)",test:"💬 Test on WhatsApp",err:"Enter a valid phone number.",shareT:"My WhatsApp link",creditTxt:"\n\n— created free with LinkZap",chips:["💰 Quote","📅 Booking","🛒 Order","📖 Catalog","📍 Location","🆘 Support"],msgs:["Hi! I found you through the link and I'd like a quote.","Hi! I'd like to book an appointment.","Hi! I'd like to place an order.","Hi! Could you send me your catalog?","Hi! What's your address?","Hi! I need some help."],faq:"<h2>FAQ</h2><p><b>Is it free?</b> Yes, 100% free with no sign-up.</p><p><b>How does it work?</b> Anyone tapping your link opens a WhatsApp chat with you, message already written — no need to save your contact.</p><p><b>Where do I use it?</b> Instagram and TikTok bio, Google Business Profile, flyers, and a printed QR code at your counter.</p>",foot:"LinkZap — a free tool. Not affiliated with WhatsApp or Meta."},
+es:{tag:"Crea tu enlace de WhatsApp con mensaje listo y código QR en 10 segundos. Gratis, sin registro — para tu bio de Instagram, TikTok, Google y tu mostrador.",country:"País y número de WhatsApp",msg:"Mensaje que envía el cliente al tocar",credit:'Mostrar "creado gratis con LinkZap" al compartir',gen:"⚡ Generar mi enlace gratis",copy:"📋 Copiar enlace",copied:"✅ ¡Enlace copiado!",share:"📲 Compartir",dl:"⬇️ Descargar código QR (PNG)",test:"💬 Probar en WhatsApp",err:"Escribe un número válido.",shareT:"Mi enlace de WhatsApp",creditTxt:"\n\n— creado gratis con LinkZap",chips:["💰 Presupuesto","📅 Cita","🛒 Pedido","📖 Catálogo","📍 Ubicación","🆘 Soporte"],msgs:["¡Hola! Llegué por el enlace y quiero un presupuesto.","¡Hola! Quiero agendar una cita.","¡Hola! Quiero hacer un pedido.","¡Hola! ¿Me envías el catálogo?","¡Hola! ¿Cuál es su dirección?","¡Hola! Necesito ayuda."],faq:"<h2>Preguntas frecuentes</h2><p><b>¿Es gratis?</b> Sí, 100% gratis y sin registro.</p><p><b>¿Cómo funciona?</b> Quien toca tu enlace abre un chat de WhatsApp contigo con el mensaje ya escrito, sin guardar tu contacto.</p><p><b>¿Dónde lo uso?</b> Bio de Instagram y TikTok, Google, volantes y el código QR impreso en tu mostrador.</p>",foot:"LinkZap — herramienta gratuita. Sin afiliación con WhatsApp o Meta."},
+fr:{tag:"Créez votre lien WhatsApp avec message prêt et QR code en 10 secondes. Gratuit, sans inscription — pour votre bio Instagram, TikTok, Google et votre comptoir.",country:"Pays et numéro WhatsApp",msg:"Message envoyé par le client au clic",credit:'Afficher « créé gratuitement avec LinkZap » lors du partage',gen:"⚡ Générer mon lien gratuit",copy:"📋 Copier le lien",copied:"✅ Lien copié !",share:"📲 Partager",dl:"⬇️ Télécharger le QR code (PNG)",test:"💬 Tester sur WhatsApp",err:"Entrez un numéro valide.",shareT:"Mon lien WhatsApp",creditTxt:"\n\n— créé gratuitement avec LinkZap",chips:["💰 Devis","📅 Rendez-vous","🛒 Commande","📖 Catalogue","📍 Adresse","🆘 Aide"],msgs:["Bonjour ! Je viens du lien et je voudrais un devis.","Bonjour ! Je voudrais prendre rendez-vous.","Bonjour ! Je voudrais passer une commande.","Bonjour ! Pouvez-vous m'envoyer votre catalogue ?","Bonjour ! Quelle est votre adresse ?","Bonjour ! J'ai besoin d'aide."],faq:"<h2>Questions fréquentes</h2><p><b>C'est gratuit ?</b> Oui, 100 % gratuit, sans inscription.</p><p><b>Comment ça marche ?</b> La personne qui clique ouvre une conversation WhatsApp avec vous, message déjà rédigé, sans enregistrer votre contact.</p><p><b>Où l'utiliser ?</b> Bio Instagram et TikTok, Google, flyers et QR code imprimé au comptoir.</p>",foot:"LinkZap — outil gratuit. Sans affiliation avec WhatsApp ou Meta."},
+de:{tag:"Erstellen Sie Ihren WhatsApp-Link mit fertiger Nachricht und QR-Code in 10 Sekunden. Kostenlos, ohne Anmeldung — für Instagram-Bio, TikTok, Google und Ihre Theke.",country:"Land und WhatsApp-Nummer",msg:"Nachricht, die Kunden beim Tippen senden",credit:'„Kostenlos erstellt mit LinkZap" beim Teilen anzeigen',gen:"⚡ Meinen kostenlosen Link erstellen",copy:"📋 Link kopieren",copied:"✅ Link kopiert!",share:"📲 Teilen",dl:"⬇️ QR-Code herunterladen (PNG)",test:"💬 In WhatsApp testen",err:"Bitte gültige Nummer eingeben.",shareT:"Mein WhatsApp-Link",creditTxt:"\n\n— kostenlos erstellt mit LinkZap",chips:["💰 Angebot","📅 Termin","🛒 Bestellung","📖 Katalog","📍 Standort","🆘 Hilfe"],msgs:["Hallo! Ich komme über den Link und hätte gern ein Angebot.","Hallo! Ich möchte einen Termin vereinbaren.","Hallo! Ich möchte eine Bestellung aufgeben.","Hallo! Können Sie mir Ihren Katalog senden?","Hallo! Wie lautet Ihre Adresse?","Hallo! Ich brauche Hilfe."],faq:"<h2>Häufige Fragen</h2><p><b>Ist es kostenlos?</b> Ja, 100 % kostenlos und ohne Anmeldung.</p><p><b>Wie funktioniert es?</b> Wer auf Ihren Link tippt, öffnet einen WhatsApp-Chat mit Ihnen – Nachricht schon geschrieben, ohne Kontakt zu speichern.</p><p><b>Wo nutze ich es?</b> Instagram- und TikTok-Bio, Google, Flyer und gedruckter QR-Code an der Theke.</p>",foot:"LinkZap — kostenloses Tool. Keine Verbindung zu WhatsApp oder Meta."},
+it:{tag:"Crea il tuo link WhatsApp con messaggio pronto e codice QR in 10 secondi. Gratis, senza registrazione — per bio Instagram, TikTok, Google e il tuo bancone.",country:"Paese e numero WhatsApp",msg:"Messaggio che il cliente invia al tocco",credit:'Mostra "creato gratis con LinkZap" nella condivisione',gen:"⚡ Genera il mio link gratis",copy:"📋 Copia link",copied:"✅ Link copiato!",share:"📲 Condividi",dl:"⬇️ Scarica codice QR (PNG)",test:"💬 Prova su WhatsApp",err:"Inserisci un numero valido.",shareT:"Il mio link WhatsApp",creditTxt:"\n\n— creato gratis con LinkZap",chips:["💰 Preventivo","📅 Appuntamento","🛒 Ordine","📖 Catalogo","📍 Indirizzo","🆘 Assistenza"],msgs:["Ciao! Arrivo dal link e vorrei un preventivo.","Ciao! Vorrei prenotare un appuntamento.","Ciao! Vorrei fare un ordine.","Ciao! Puoi inviarmi il catalogo?","Ciao! Qual è il vostro indirizzo?","Ciao! Ho bisogno di aiuto."],faq:"<h2>Domande frequenti</h2><p><b>È gratis?</b> Sì, 100% gratis e senza registrazione.</p><p><b>Come funziona?</b> Chi tocca il link apre una chat WhatsApp con te, messaggio già scritto, senza salvare il contatto.</p><p><b>Dove lo uso?</b> Bio Instagram e TikTok, Google, volantini e codice QR stampato al bancone.</p>",foot:"LinkZap — strumento gratuito. Nessuna affiliazione con WhatsApp o Meta."},
+hi:{tag:"10 सेकंड में तैयार संदेश और QR कोड के साथ अपना WhatsApp लिंक बनाएं। मुफ़्त, बिना साइन-अप — Instagram बायो, TikTok, Google और आपके काउंटर के लिए।",country:"देश और WhatsApp नंबर",msg:"टैप करने पर ग्राहक जो संदेश भेजता है",credit:'शेयर करते समय "LinkZap से मुफ़्त बनाया गया" दिखाएं',gen:"⚡ मेरा मुफ़्त लिंक बनाएं",copy:"📋 लिंक कॉपी करें",copied:"✅ लिंक कॉपी हो गया!",share:"📲 शेयर करें",dl:"⬇️ QR कोड डाउनलोड करें (PNG)",test:"💬 WhatsApp पर टेस्ट करें",err:"सही नंबर डालें।",shareT:"मेरा WhatsApp लिंक",creditTxt:"\n\n— LinkZap से मुफ़्त बनाया गया",chips:["💰 कोटेशन","📅 अपॉइंटमेंट","🛒 ऑर्डर","📖 कैटलॉग","📍 पता","🆘 सहायता"],msgs:["नमस्ते! मैं लिंक से आया हूं और कोटेशन चाहता हूं।","नमस्ते! मैं अपॉइंटमेंट बुक करना चाहता हूं।","नमस्ते! मैं ऑर्डर करना चाहता हूं।","नमस्ते! क्या आप कैटलॉग भेज सकते हैं?","नमस्ते! आपका पता क्या है?","नमस्ते! मुझे मदद चाहिए।"],faq:"<h2>आम सवाल</h2><p><b>क्या यह मुफ़्त है?</b> हां, 100% मुफ़्त और बिना साइन-अप।</p><p><b>यह कैसे काम करता है?</b> लिंक पर टैप करने वाला आपके साथ WhatsApp चैट खोलता है, संदेश पहले से लिखा होता है — संपर्क सेव करने की ज़रूरत नहीं।</p><p><b>कहां उपयोग करें?</b> Instagram और TikTok बायो, Google, पर्चे और काउंटर पर छपा QR कोड।</p>",foot:"LinkZap — मुफ़्त टूल। WhatsApp या Meta से कोई संबंध नहीं।"},
+id:{tag:"Buat tautan WhatsApp dengan pesan siap kirim dan kode QR dalam 10 detik. Gratis, tanpa daftar — untuk bio Instagram, TikTok, Google, dan meja kasir Anda.",country:"Negara dan nomor WhatsApp",msg:"Pesan yang dikirim pelanggan saat mengetuk",credit:'Tampilkan "dibuat gratis dengan LinkZap" saat berbagi',gen:"⚡ Buat tautan gratis saya",copy:"📋 Salin tautan",copied:"✅ Tautan disalin!",share:"📲 Bagikan",dl:"⬇️ Unduh kode QR (PNG)",test:"💬 Tes di WhatsApp",err:"Masukkan nomor yang valid.",shareT:"Tautan WhatsApp saya",creditTxt:"\n\n— dibuat gratis dengan LinkZap",chips:["💰 Penawaran","📅 Janji temu","🛒 Pesanan","📖 Katalog","📍 Lokasi","🆘 Bantuan"],msgs:["Halo! Saya dari tautan dan ingin minta penawaran.","Halo! Saya ingin membuat janji temu.","Halo! Saya ingin memesan.","Halo! Bisakah kirim katalognya?","Halo! Di mana alamatnya?","Halo! Saya butuh bantuan."],faq:"<h2>Pertanyaan umum</h2><p><b>Apakah gratis?</b> Ya, 100% gratis tanpa daftar.</p><p><b>Bagaimana cara kerjanya?</b> Siapa pun yang mengetuk tautan membuka chat WhatsApp dengan Anda, pesan sudah tertulis — tanpa menyimpan kontak.</p><p><b>Di mana digunakan?</b> Bio Instagram dan TikTok, Google, brosur, dan kode QR tercetak di kasir.</p>",foot:"LinkZap — alat gratis. Tidak berafiliasi dengan WhatsApp atau Meta."}};
+const $=id=>document.getElementById(id);
+let lang=new URLSearchParams(location.search).get("lang")||(navigator.language||"pt").slice(0,2);
+if(!T[lang])lang="en";
+const country=$("country");
+COUNTRIES.forEach(c=>{const o=document.createElement("option");o.value=c[1];o.dataset.cc=c[0];o.textContent=c[2];country.appendChild(o)});
+const defCountry={pt:"BR",en:"US",es:"MX",fr:"FR",de:"DE",it:"IT",hi:"IN",id:"ID"}[lang];
+[...country.options].forEach(o=>{if(o.dataset.cc===defCountry)country.value=o.value});
+let currentLink="";
+function applyLang(){
+ const t=T[lang];document.documentElement.lang=lang;$("lang").value=lang;
+ $("tag").textContent=t.tag;$("l-country").textContent=t.country;$("l-msg").textContent=t.msg;
+ $("l-credit").textContent=t.credit;$("generate").textContent=t.gen;$("copy").textContent=t.copy;
+ $("share").textContent=t.share;$("download").textContent=t.dl;$("test").textContent=t.test;
+ $("faq").innerHTML=t.faq;$("foot").textContent=t.foot;
+ const chips=$("chips");chips.innerHTML="";
+ t.chips.forEach((c,i)=>{const b=document.createElement("button");b.className="chip"+(i===0?" on":"");b.textContent=c;
+  b.onclick=()=>{document.querySelectorAll(".chip").forEach(x=>x.classList.remove("on"));b.classList.add("on");$("msg").value=t.msgs[i]};chips.appendChild(b)});
+ $("msg").value=t.msgs[0];
+}
+$("lang").onchange=e=>{lang=e.target.value;history.replaceState(null,"","?lang="+lang);applyLang()};
+$("phone").addEventListener("input",e=>{let v=e.target.value.replace(/\D/g,"").slice(0,15);
+ if(country.value==="55"&&v.length>2)v=v.slice(0,2)+" "+v.slice(2);e.target.value=v});
+$("generate").onclick=()=>{
+ const t=T[lang],digits=$("phone").value.replace(/\D/g,"").replace(/^0+/,"");
+ if(digits.length<7){$("err").textContent=t.err;return}$("err").textContent="";
+ const full=country.value+digits;
+ const text=$("msg").value.trim();
+ currentLink="https://wa.me/"+full+(text?"?text="+encodeURIComponent(text):"");
+ $("outlink").textContent=currentLink;$("result").style.display="block";
+ $("qr").innerHTML="";new QRCode($("qr"),{text:currentLink,width:220,height:220,correctLevel:QRCode.CorrectLevel.M});
+ $("result").scrollIntoView({behavior:"smooth"});
+};
+$("copy").onclick=async()=>{await navigator.clipboard.writeText(currentLink);$("copy").textContent=T[lang].copied;
+ setTimeout(()=>$("copy").textContent=T[lang].copy,2000)};
+$("share").onclick=async()=>{const t=T[lang];const text=currentLink+($("credit").checked?t.creditTxt:"");
+ if(navigator.share){try{await navigator.share({title:t.shareT,text,url:currentLink})}catch(e){}}
+ else{await navigator.clipboard.writeText(text);$("share").textContent=t.copied;setTimeout(()=>$("share").textContent=t.share,2000)}};
+$("download").onclick=()=>{const c=$("qr").querySelector("canvas");if(!c)return;
+ const a=document.createElement("a");a.download="linkzap-qr.png";a.href=c.toDataURL("image/png");a.click()};
+$("test").onclick=()=>window.open(currentLink,"_blank");
+applyLang();
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script>
+<script data-goatcounter="https://commerceaccess.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>
