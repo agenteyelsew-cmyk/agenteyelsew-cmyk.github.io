@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://agenteyelsew-cmyk.github.io/texas-well-pump/sitemap.xml
