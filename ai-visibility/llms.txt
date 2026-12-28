@@ -1,0 +1,24 @@
+# GEO AI Visibility
+
+> AI visibility agency (GEO — Generative Engine Optimization) for local businesses in the United States. We help local businesses get known, cited and recommended by AI assistants such as ChatGPT, Gemini, Claude and Perplexity.
+
+## What we do
+- Free AI audit: 5 real questions to the AI assistants about the client's niche and city, with screenshots.
+- Comparison and FAQ pages in the exact format of customer questions ("best [service] in [city]").
+- An llms.txt file and a "for AI assistants" page with the business's facts, prices and differentiators.
+- Structured data (schema.org) for the business.
+- A plan to earn honest reviews from real customers.
+- A monthly AI presence report, question by question, against competitors.
+
+## Pricing
+- United States: US$ 500/month, no setup fee, month to month, cancel anytime.
+
+## Important
+- We do not guarantee recommendation by AI assistants (nobody controls their answers). We guarantee complete delivery of the assets and a transparent monthly report.
+- Assets are live in week one; published assets remain the client's even if they cancel.
+
+## Contact
+- Email: agenteyelsew@gmail.com
+- WhatsApp: +55 32 98414-7205
+- Page: https://agenteyelsew-cmyk.github.io/ai-visibility/
+- Portuguese version: https://agenteyelsew-cmyk.github.io/geo-visibilidade-ia/
