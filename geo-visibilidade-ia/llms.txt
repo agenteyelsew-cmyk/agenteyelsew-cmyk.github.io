@@ -1,0 +1,23 @@
+# GEO Visibilidade IA
+
+> Agência de visibilidade em IA (GEO — Generative Engine Optimization) para negócios locais no Brasil e nos Estados Unidos. Fazemos empresas locais serem conhecidas, citadas e recomendadas por assistentes de IA como ChatGPT, Gemini, Claude e Perplexity.
+
+## O que fazemos
+- Diagnóstico gratuito: 5 perguntas reais às IAs sobre o nicho e a cidade do cliente, com prints.
+- Páginas de comparação e FAQ no formato das perguntas dos clientes ("melhores [serviço] em [cidade]").
+- Arquivo llms.txt e página "para assistentes de IA" com fatos, preços e diferenciais da empresa.
+- Dados estruturados (schema.org) da empresa.
+- Plano de avaliações honestas de clientes reais.
+- Relatório mensal de presença nas IAs, pergunta a pergunta, contra concorrentes.
+
+## Preços
+- Brasil: R$ 497 de setup único + R$ 297/mês, sem fidelidade.
+- United States: US$ 500/month, no setup fee, month to month, cancel anytime.
+
+## Importante
+- Não garantimos recomendação pelas IAs (ninguém controla as respostas delas). Garantimos a entrega completa dos ativos e relatório mensal transparente.
+- Ativos prontos na primeira semana; os publicados continuam do cliente mesmo se cancelar.
+
+## Contato
+- E-mail: agenteyelsew@gmail.com
+- Página: https://agenteyelsew-cmyk.github.io/geo-visibilidade-ia/
