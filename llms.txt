@@ -1,0 +1,16 @@
+# UniGames / Wesley Rodrigues — projects
+
+> Free tools, HTML5 game demos, and productized services (AI agents, automation, local business websites, public-data alerts). Pages in English for US/EU markets and Portuguese for Brazil.
+
+## Key pages
+- Home: https://agenteyelsew-cmyk.github.io/
+- OrçaVoz (voice quotes by WhatsApp): https://agenteyelsew-cmyk.github.io/orcavoz/
+- AI visibility (GEO): https://agenteyelsew-cmyk.github.io/ai-visibility/
+- Gov contract & grant alerts: https://agenteyelsew-cmyk.github.io/gov-contract-alerts/
+- SEC EDGAR alerts: https://agenteyelsew-cmyk.github.io/sec-edgar-alerts/
+- Local business leads: https://agenteyelsew-cmyk.github.io/overture-business-leads/
+- openFDA alerts: https://agenteyelsew-cmyk.github.io/openfda-alerts/
+- OSS systems setup: https://agenteyelsew-cmyk.github.io/oss-systems-setup/
+- Free tools: https://agenteyelsew-cmyk.github.io/tools/
+- Game demos: https://agenteyelsew-cmyk.github.io/demos/
+- Sitemap: https://agenteyelsew-cmyk.github.io/sitemap.xml
