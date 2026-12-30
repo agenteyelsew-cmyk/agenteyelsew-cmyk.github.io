@@ -20,3 +20,6 @@
 - comprar e vender em juiz de fora guia local: https://agenteyelsew-cmyk.github.io/comprar-e-vender-em-juiz-de-fora-guia-local.html
 - checklist visibilidade ia pequena empresa: https://agenteyelsew-cmyk.github.io/checklist-visibilidade-ia-pequena-empresa.html
 - quanto custa video comercial negocio local: https://agenteyelsew-cmyk.github.io/quanto-custa-video-comercial-negocio-local/
+- eaa accessibility checklist ecommerce: https://agenteyelsew-cmyk.github.io/eaa-accessibility-checklist-ecommerce.html
+- sam gov contract alerts small business guide: https://agenteyelsew-cmyk.github.io/sam-gov-contract-alerts-small-business-guide.html
+- vmware to proxmox migration cost guide: https://agenteyelsew-cmyk.github.io/vmware-to-proxmox-migration-cost-guide.html
