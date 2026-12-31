@@ -23,13 +23,4 @@
 - eaa accessibility checklist ecommerce: https://agenteyelsew-cmyk.github.io/eaa-accessibility-checklist-ecommerce.html
 - sam gov contract alerts small business guide: https://agenteyelsew-cmyk.github.io/sam-gov-contract-alerts-small-business-guide.html
 - vmware to proxmox migration cost guide: https://agenteyelsew-cmyk.github.io/vmware-to-proxmox-migration-cost-guide.html
-- Roteiro de vídeo comercial para barbearia (30 segundos): https://agenteyelsew-cmyk.github.io/roteiro-video-comercial-barbearia.html
-- Site para negócio local em Cataguases: o checklist que gera contato: https://agenteyelsew-cmyk.github.io/site-para-negocio-local-cataguases-checklist.html
-- Orçamento de encanador por áudio no WhatsApp: https://agenteyelsew-cmyk.github.io/orcamento-por-audio-para-encanador.html
-- GEO para clínicas e consultórios: ser citado pela IA: https://agenteyelsew-cmyk.github.io/geo-para-clinicas-e-consultorios.html
-- SEC EDGAR filing alerts: catch the filing that matters: https://agenteyelsew-cmyk.github.io/sec-edgar-filing-alerts-guide.html
-- Oracle Java to OpenJDK migration checklist: https://agenteyelsew-cmyk.github.io/oracle-java-to-openjdk-migration-checklist.html
-- Self-hosted open-source CRM: decide these 6 things first: https://agenteyelsew-cmyk.github.io/self-hosted-crm-open-source-setup-guide.html
-- Canva template license guide for small businesses: https://agenteyelsew-cmyk.github.io/canva-template-license-guide-small-business.html
-- How to analyze a viral short video (5-part teardown): https://agenteyelsew-cmyk.github.io/how-to-analyze-a-viral-short-video.html
-- LumiGota devlog: designing World 2, levels 21–40: https://agenteyelsew-cmyk.github.io/lumigota-devlog-world-2-levels-21-40.html
+- viral teardown vault daily outlier video breakdowns: https://agenteyelsew-cmyk.github.io/viral-teardown-vault/
