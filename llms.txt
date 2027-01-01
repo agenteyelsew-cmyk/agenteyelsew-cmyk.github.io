@@ -34,3 +34,13 @@
 - How to analyze a viral short video (5-part teardown): https://agenteyelsew-cmyk.github.io/how-to-analyze-a-viral-short-video.html
 - LumiGota devlog: designing World 2, levels 21–40: https://agenteyelsew-cmyk.github.io/lumigota-devlog-world-2-levels-21-40.html
 - viral teardown vault daily outlier video breakdowns: https://agenteyelsew-cmyk.github.io/viral-teardown-vault/
+- Roteiro de vídeo comercial para restaurante e delivery: 30 segundos que geram pedido: https://agenteyelsew-cmyk.github.io/roteiro-video-comercial-restaurante-delivery.html
+- Site para salão de beleza: o checklist que transforma busca em agendamento: https://agenteyelsew-cmyk.github.io/site-para-salao-de-beleza-checklist.html
+- Orçamento de pintor por áudio no WhatsApp: do relato do cliente à proposta: https://agenteyelsew-cmyk.github.io/orcamento-por-audio-para-pintor.html
+- GEO para advogados e escritórios: ser citado quando a IA responde sobre direito: https://agenteyelsew-cmyk.github.io/geo-para-advogados-escritorios.html
+- Vender item usado em Juiz de Fora: guia prático para anunciar e fechar com segurança: https://agenteyelsew-cmyk.github.io/vender-usado-em-juiz-de-fora-guia.html
+- Teste rápido: a IA recomenda sua empresa? 5 perguntas para descobrir hoje: https://agenteyelsew-cmyk.github.io/teste-5-perguntas-ia-recomenda-sua-empresa.html
+- ADA website accessibility checklist for US small businesses (2027): https://agenteyelsew-cmyk.github.io/ada-website-accessibility-checklist-us.html
+- openFDA alerts guide: track drug and device recalls before they reach you: https://agenteyelsew-cmyk.github.io/openfda-alerts-guide-drug-device-recalls.html
+- Citrix exit checklist: leaving Citrix Virtual Apps without breaking remote work: https://agenteyelsew-cmyk.github.io/citrix-exit-checklist-vdi-alternatives.html
+- How to compress a PDF online for free (without wrecking readability): https://agenteyelsew-cmyk.github.io/compress-pdf-online-free-guide.html
